@@ -37,8 +37,7 @@ export const PrintableBooklet: React.FC<PrintableBookletProps> = ({ story }) => 
             {story.baslik} · Sayfa {page.sayfaNo} / {story.sayfalar.length}
           </div>
           <div className="my-auto text-center">
-            <div className="mb-4 text-5xl">{page.resimEmojisi}</div>
-            <h2 className="font-story mb-5 text-2xl font-bold text-slate-900">{page.baslik}</h2>
+            <div className="mb-6 text-5xl">{page.resimEmojisi}</div>
             <p className="font-story text-lg leading-loose text-slate-800">{page.metin}</p>
           </div>
           <div className="text-center text-xs italic text-slate-500">{page.sahneNotu}</div>

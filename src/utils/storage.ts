@@ -11,6 +11,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoAdvance: true,
   nightLight: false,
   fontSize: 'large',
+  narratorGender: 'female',
+  lullabyEnabled: true,
+  lullabyVolume: 0.16,
+  lullabyTrack: 'yildiz',
 };
 
 export function loadStories(): Story[] {

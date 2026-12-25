@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookMarked, Crown, Moon, Settings, Sparkles, SunDim } from 'lucide-react';
+import { BookMarked, Crown, Moon, Music, Settings, Sparkles, SunDim, VolumeX } from 'lucide-react';
 import { AppView } from '../types/story';
 
 interface HeaderProps {
@@ -10,6 +10,8 @@ interface HeaderProps {
   archiveCount: number;
   nightLight: boolean;
   onToggleNightLight: () => void;
+  lullabyPlaying: boolean;
+  onToggleLullaby: () => void;
   onOpenSettings: () => void;
   onOpenPro: () => void;
 }
@@ -22,6 +24,8 @@ export const Header: React.FC<HeaderProps> = ({
   archiveCount,
   nightLight,
   onToggleNightLight,
+  lullabyPlaying,
+  onToggleLullaby,
   onOpenSettings,
   onOpenPro,
 }) => {
@@ -83,6 +87,20 @@ export const Header: React.FC<HeaderProps> = ({
                 {archiveCount}
               </span>
             )}
+          </button>
+
+          {/* Ninni Müziği */}
+          <button
+            onClick={onToggleLullaby}
+            className={`flex h-9 w-9 items-center justify-center rounded-full border transition ${
+              lullabyPlaying
+                ? 'border-[#F6C453]/50 bg-[#F6C453]/20 text-[#FFE6A3]'
+                : 'border-white/10 bg-white/5 text-[#DCE0F2] hover:bg-white/10'
+            }`}
+            title={lullabyPlaying ? 'Ninni Müziğini Durdur' : 'Ninni Müziğini Başlat'}
+            aria-label="Ninni müziği"
+          >
+            {lullabyPlaying ? <Music className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
 
           {/* Gece Işığı Filtresi */}

@@ -20,6 +20,7 @@ import { StoryArchive } from './components/StoryArchive';
 import { ProModal } from './components/ProModal';
 import { SettingsModal } from './components/SettingsModal';
 import { PrintableBooklet } from './components/PrintableBooklet';
+import { useLullabyAudio } from './hooks/useLullabyAudio';
 
 const INITIAL_INPUT: StoryInput = {
   cocukAdi: '',
@@ -46,6 +47,23 @@ export function App() {
   const [isProOpen, setIsProOpen] = useState(false);
 
   const remainingFree = Math.max(0, FREE_STORY_LIMIT - generatedCount);
+  const lullaby = useLullabyAudio(
+    settings.lullabyEnabled,
+    settings.lullabyVolume,
+    settings.lullabyTrack
+  );
+
+  const handleToggleLullaby = () => {
+    if (lullaby.isPlaying) {
+      lullaby.stop();
+      updateSettings({ lullabyEnabled: false });
+    } else {
+      updateSettings({ lullabyEnabled: true });
+      setTimeout(() => {
+        lullaby.start();
+      }, 30);
+    }
+  };
 
   useEffect(() => {
     saveStories(stories);
@@ -143,6 +161,8 @@ export function App() {
           archiveCount={stories.length}
           nightLight={settings.nightLight}
           onToggleNightLight={() => updateSettings({ nightLight: !settings.nightLight })}
+          lullabyPlaying={lullaby.isPlaying}
+          onToggleLullaby={handleToggleLullaby}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenPro={() => setIsProOpen(true)}
         />
@@ -164,6 +184,12 @@ export function App() {
               story={activeStory}
               settings={settings}
               onUpdateSettings={updateSettings}
+              lullabyPlaying={lullaby.isPlaying}
+              onStartLullaby={() => {
+                if (!settings.lullabyEnabled) updateSettings({ lullabyEnabled: true });
+                lullaby.start();
+              }}
+              onToggleLullaby={handleToggleLullaby}
               onBack={() => setView('creator')}
               onPrintPdf={() => handlePrintPdf(activeStory)}
               onNewStory={() => setView('creator')}

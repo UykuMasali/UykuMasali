@@ -48,10 +48,17 @@ export interface GeminiStoryPayload {
 
 export type AppView = 'creator' | 'reader' | 'archive';
 
+export type NarratorGender = 'female' | 'male';
+export type LullabyTrackId = 'yildiz' | 'ayisigi' | 'kutusu';
+
 export interface AppSettings {
   apiKey: string;
   speechRate: number;
   autoAdvance: boolean;
   nightLight: boolean;
   fontSize: 'normal' | 'large' | 'xlarge';
+  narratorGender: NarratorGender;
+  lullabyEnabled: boolean;
+  lullabyVolume: number;
+  lullabyTrack: LullabyTrackId;
 }

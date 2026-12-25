@@ -4,9 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Moon,
+  Music,
   Printer,
   Square,
   Volume2,
+  VolumeX,
   Type,
   Sparkles,
   RotateCcw,
@@ -14,11 +16,15 @@ import {
 import { AppSettings, Story } from '../types/story';
 import { THEME_MAP } from '../data/themes';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
+import { LULLABY_TRACKS } from '../hooks/useLullabyAudio';
 
 interface StoryReaderProps {
   story: Story;
   settings: AppSettings;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
+  lullabyPlaying: boolean;
+  onStartLullaby: () => void;
+  onToggleLullaby: () => void;
   onBack: () => void;
   onPrintPdf: () => void;
   onNewStory: () => void;
@@ -29,6 +35,9 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   story,
   settings,
   onUpdateSettings,
+  lullabyPlaying,
+  onStartLullaby,
+  onToggleLullaby,
   onBack,
   onPrintPdf,
   onNewStory,
@@ -71,24 +80,23 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     setPageIndex(nextIndex);
   };
 
-  const readPageAt = (index: number) => {
+  const readPageAt = (index: number, genderOverride = settings.narratorGender) => {
     const target = story.sayfalar[index];
     if (!target) return;
+
+    // Her sayfa başındaki başlık iptal edildi; sadece ilk sayfada ana masal başlığı okunur
     const textToRead =
-      index === 0
-        ? `${story.baslik}. ${target.baslik}. ${target.metin}`
-        : `${target.baslik}. ${target.metin}`;
+      index === 0 ? `${story.baslik}. ${target.metin}` : target.metin;
 
     speak(textToRead, {
       rate: settings.speechRate,
-      pitch: 0.95,
+      gender: genderOverride,
       onEnd: () => {
         if (settings.autoAdvance && index < totalPages - 1) {
           const nextIdx = index + 1;
           setPageIndex(nextIdx);
-          // Sayfa geçişinden sonra kısa, sakin bir duraklama
           setTimeout(() => {
-            readPageAt(nextIdx);
+            readPageAt(nextIdx, genderOverride);
           }, 550);
         }
       },
@@ -99,7 +107,20 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     if (isSpeaking) {
       stop();
     } else {
+      if (settings.lullabyEnabled && !lullabyPlaying) {
+        onStartLullaby();
+      }
       readPageAt(pageIndex);
+    }
+  };
+
+  const handleSwitchGender = (gender: AppSettings['narratorGender']) => {
+    onUpdateSettings({ narratorGender: gender });
+    if (isSpeaking) {
+      stop();
+      setTimeout(() => {
+        readPageAt(pageIndex, gender);
+      }, 120);
     }
   };
 
@@ -204,7 +225,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
         <p className="mt-1 text-xs text-[#B8BBD0] sm:text-sm">{story.altBaslik}</p>
       </div>
 
-      {/* Ana Hikaye Kitabı Sayfası */}
+      {/* Ana Hikaye Kitabı Sayfası (Sayfa başlığı kaldırıldı) */}
       <article
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -219,22 +240,19 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
         </div>
 
         <div key={currentPage.sayfaNo} className="page-turn-enter p-6 sm:p-10">
-          {/* Sayfa Üst Bilgisi & Sahne İllüstrasyon Kartı */}
+          {/* Sahne İllüstrasyon Kartı */}
           <div className="mb-6 flex flex-col items-center text-center">
-            <div className="relative mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-white/12 bg-white/5 shadow-inner sm:h-28 sm:w-28">
+            <div className="relative mb-3 flex h-24 w-24 items-center justify-center rounded-full border border-white/12 bg-white/5 shadow-inner sm:h-28 sm:w-28">
               <div className="absolute inset-0 rounded-full bg-[#F6C453]/12 blur-xl" />
               <span className="relative text-5xl sm:text-6xl" role="img" aria-label={currentPage.sahneNotu}>
                 {currentPage.resimEmojisi}
               </span>
             </div>
 
-            <div className="text-[11px] font-bold tracking-widest text-[#F6C453]/90 uppercase">
+            <div className="text-[11px] font-bold tracking-widest text-[#F6C453]/85 uppercase">
               Sayfa {currentPage.sayfaNo} / {totalPages}
               {isLast ? ' · Uyku Vakti' : ''}
             </div>
-            <h2 className="font-story mt-1 text-xl font-bold text-[#FFF9E6] sm:text-2xl">
-              {currentPage.baslik}
-            </h2>
           </div>
 
           {/* Büyük Puntolu Masal Metni */}
@@ -244,7 +262,11 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
 
           {/* Sahne Alt Notu */}
           <div className="mt-7 flex items-center justify-center gap-1.5 text-center text-xs italic text-[#B8BBD0]/85">
-            {isLast ? <Moon className="h-3.5 w-3.5 text-[#F6C453]" /> : <Sparkles className="h-3.5 w-3.5 text-[#F6C453]/70" />}
+            {isLast ? (
+              <Moon className="h-3.5 w-3.5 text-[#F6C453]" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 text-[#F6C453]/70" />
+            )}
             <span>{currentPage.sahneNotu}</span>
           </div>
         </div>
@@ -328,8 +350,83 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
         )}
       </div>
 
+      {/* Kadın / Erkek Anlatıcı & Ninni Müziği Kontrol Şeridi */}
+      <div className="mt-4 rounded-2xl border border-white/10 bg-[#111834]/80 p-3.5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Anlatıcı Cinsiyet Seçici */}
+          <div className="flex items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-bold text-[#B8BBD0]">Anlatıcı:</span>
+            <button
+              type="button"
+              onClick={() => handleSwitchGender('female')}
+              className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                settings.narratorGender === 'female'
+                  ? 'border-[#F6C453] bg-[#F6C453]/20 text-[#FFE6A3]'
+                  : 'border-white/10 bg-white/5 text-[#B8BBD0] hover:text-white'
+              }`}
+            >
+              👩 Kadın
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchGender('male')}
+              className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                settings.narratorGender === 'male'
+                  ? 'border-[#F6C453] bg-[#F6C453]/20 text-[#FFE6A3]'
+                  : 'border-white/10 bg-white/5 text-[#B8BBD0] hover:text-white'
+              }`}
+            >
+              👨 Erkek
+            </button>
+          </div>
+
+          {/* Arkaplan Ninni Kontrolü */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleLullaby}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                lullabyPlaying
+                  ? 'border-[#F6C453]/60 bg-[#F6C453]/20 text-[#FFE6A3]'
+                  : 'border-white/10 bg-white/5 text-[#B8BBD0] hover:text-white'
+              }`}
+            >
+              {lullabyPlaying ? <Music className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              <span>{lullabyPlaying ? 'Ninni Açık' : 'Ninni Kapalı'}</span>
+            </button>
+
+            <select
+              value={settings.lullabyTrack}
+              onChange={(e) =>
+                onUpdateSettings({ lullabyTrack: e.target.value as AppSettings['lullabyTrack'] })
+              }
+              className="rounded-full border border-white/12 bg-[#0B1026] px-2.5 py-1 text-[11px] font-semibold text-[#FFE6A3] focus:border-[#F6C453]/50 focus:outline-none"
+              aria-label="Ninni melodisi seç"
+            >
+              {LULLABY_TRACKS.map((track) => (
+                <option key={track.id} value={track.id}>
+                  {track.emoji} {track.label}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="range"
+              min="0.04"
+              max="0.45"
+              step="0.02"
+              value={settings.lullabyVolume}
+              onChange={(e) => onUpdateSettings({ lullabyVolume: Number(e.target.value) })}
+              className="h-1.5 w-20 accent-[#F6C453]"
+              title="Ninni ses seviyesi"
+              aria-label="Ninni ses seviyesi"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Alt İpucu & Otomatik Sayfa Çevirme Anahtarı */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#9BA1BC]">
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#9BA1BC]">
         <label className="flex cursor-pointer items-center gap-2 select-none">
           <input
             type="checkbox"
@@ -340,8 +437,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
           <span>Okuma bitince sonraki sayfaya otomatik geç</span>
         </label>
         <span className="hidden sm:inline">·</span>
-        <span className="hidden sm:inline">Sayfa değiştirmek için klavye ok tuşlarını kullanabilirsiniz</span>
-        <span className="sm:hidden">Sayfayı sağa/sola kaydırarak çevirebilirsiniz</span>
+        <span className="hidden sm:inline">Ok tuşlarıyla sayfa çevirebilirsiniz</span>
+        <span className="sm:hidden">Sağa/sola kaydırarak çevirebilirsiniz</span>
       </div>
     </div>
   );

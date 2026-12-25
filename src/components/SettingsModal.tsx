@@ -1,6 +1,7 @@
 import React from 'react';
-import { KeyRound, Smartphone, Volume2, X } from 'lucide-react';
+import { KeyRound, Music, Smartphone, UserRound, Volume2, X } from 'lucide-react';
 import { AppSettings } from '../types/story';
+import { LULLABY_TRACKS } from '../hooks/useLullabyAudio';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -52,6 +53,83 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <code className="rounded bg-white/8 px-1 text-[#FFE6A3]">GEMINI_API_KEY</code>{' '}
               tanımlıysa otomatik çalışır.
             </p>
+          </div>
+
+          {/* Kadın / Erkek Anlatıcı Seçimi */}
+          <div>
+            <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#FFE6A3]">
+              <UserRound className="h-3.5 w-3.5" />
+              <span>Anlatıcı Sesi</span>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onUpdate({ narratorGender: 'female' })}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  settings.narratorGender === 'female'
+                    ? 'border-[#F6C453] bg-[#F6C453]/20 text-[#FFE6A3]'
+                    : 'border-white/10 bg-[#0B1026] text-[#B8BBD0] hover:border-white/25'
+                }`}
+              >
+                👩 Kadın Anlatıcı
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdate({ narratorGender: 'male' })}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  settings.narratorGender === 'male'
+                    ? 'border-[#F6C453] bg-[#F6C453]/20 text-[#FFE6A3]'
+                    : 'border-white/10 bg-[#0B1026] text-[#B8BBD0] hover:border-white/25'
+                }`}
+              >
+                👨 Erkek Anlatıcı
+              </button>
+            </div>
+          </div>
+
+          {/* Arkaplan Ninni Müziği */}
+          <div className="rounded-2xl border border-white/10 bg-[#0B1026]/55 p-3.5">
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-[#FFE6A3]">
+                <Music className="h-3.5 w-3.5" />
+                <span>Arkaplan Ninni Müziği</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.lullabyEnabled}
+                onChange={(e) => onUpdate({ lullabyEnabled: e.target.checked })}
+                className="h-4 w-4 rounded border-white/20 bg-[#0B1026] accent-[#F6C453]"
+              />
+            </div>
+            <div className="mb-3 grid grid-cols-3 gap-1.5">
+              {LULLABY_TRACKS.map((track) => (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() => onUpdate({ lullabyTrack: track.id })}
+                  className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                    settings.lullabyTrack === track.id
+                      ? 'border-[#F6C453]/60 bg-[#F6C453]/15 text-[#FFE6A3]'
+                      : 'border-white/10 bg-white/5 text-[#B8BBD0]'
+                  }`}
+                >
+                  {track.emoji} {track.label.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center justify-between text-[11px] text-[#B8BBD0]">
+              <span>Ninni Sesi (Kısık)</span>
+              <span>%{Math.round((settings.lullabyVolume / 0.45) * 100)}</span>
+            </label>
+            <input
+              type="range"
+              min="0.04"
+              max="0.45"
+              step="0.02"
+              value={settings.lullabyVolume}
+              onChange={(e) => onUpdate({ lullabyVolume: Number(e.target.value) })}
+              className="mt-1 w-full accent-[#F6C453]"
+            />
           </div>
 
           {/* Sesli Okuma Hızı */}
