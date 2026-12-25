@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-night-950: #070B1A;
+  --color-night-900: #0B1026;
+  --color-night-850: #101733;
+  --color-night-800: #151E40;
+  --color-night-700: #1E2A56;
+  --color-moon-50: #FFF9E6;
+  --color-moon-200: #FFE6A3;
+  --color-moon-400: #F6C453;
+  --color-moon-500: #E5A92A;
+  --color-cream: #F6F1E2;
+  --color-cream-muted: #B8BBD0;
+}
+
+:root {
+  color-scheme: dark;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+html,
+body {
+  background-color: #0B1026;
+  color: #F6F1E2;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-story {
+  font-family: var(--font-display);
+}
+
+.safe-top {
+  padding-top: max(1rem, var(--sat));
+}
+
+.safe-bottom {
+  padding-bottom: max(1.25rem, var(--sab));
+}
+
+/* Gece gökyüzü arka plan parıltısı */
+.night-sky-bg {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(246, 196, 83, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 82% 20%, rgba(92, 118, 224, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 50% 100%, rgba(30, 42, 86, 0.55) 0%, transparent 60%),
+    linear-gradient(180deg, #090E22 0%, #0B1026 55%, #0D1430 100%);
+}
+
+/* Yıldız kırpışma animasyonu */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.22; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.2); }
+}
+
+.star-dot {
+  animation: twinkle var(--twinkle-duration, 4s) ease-in-out infinite;
+  animation-delay: var(--twinkle-delay, 0s);
+}
+
+/* Sayfa çevirme yumuşak giriş animasyonu */
+@keyframes pageTurnIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.page-turn-enter {
+  animation: pageTurnIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Ses dalgası animasyonu */
+@keyframes soundWave {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.wave-bar {
+  animation: soundWave 0.9s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+/* Gece ışığı sıcak filtre modu */
+.night-light-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(255, 146, 43, 0.14);
+  mix-blend-mode: multiply;
+  transition: opacity 0.4s ease;
+}
+
+/* İnce kaydırma çubuğu */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(246, 196, 83, 0.22);
+  border-radius: 9999px;
+}
+
+/* Yazdırılabilir PDF kitapçık stili */
+@media print {
+  @page {
+    size: A5 portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #1A1F36 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page {
+    page-break-after: always;
+    break-after: page;
+    min-height: 170mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid #E2E6F0;
+    border-radius: 16px;
+    padding: 18mm 14mm;
+    background: #FFFCF5 !important;
+    color: #1A1F36 !important;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+.print-only {
+  display: none;
+}

@@ -1,0 +1,100 @@
+import { GeminiStoryPayload, StoryInput, StoryPage } from '../types/story';
+import { THEME_MAP } from '../data/themes';
+
+export function getAgeGuidelines(yas: number): string {
+  if (yas <= 4) {
+    return [
+      'Hedef yaş: 3-4 yaş (okul öncesi).',
+      'Her sayfada sadece 2-3 çok kısa, basit, ritmik ve somut cümle kur.',
+      'Yumuşak tekrarlar kullan (örneğin "pırıl pırıl", "mışıl mışıl", "yavaş yavaş").',
+      'Soyut metaforlardan ve karmaşık kelimelerden kaçın; ses ve duygu imgeleri sıcak olsun.',
+    ].join('\n');
+  }
+  if (yas <= 6) {
+    return [
+      'Hedef yaş: 5-6 yaş (anaokulu).',
+      'Her sayfada 3-4 akıcı, sıcak ve hayal gücünü okşayan cümle kur.',
+      'Günün olayını nazikçe, yargılamadan, küçük bir farkındalık ve sevgiyle masala yedir.',
+      'Tempo baştan sona giderek yavaşlasın.',
+    ].join('\n');
+  }
+  return [
+    'Hedef yaş: 7-8 yaş (ilkokul başlangıcı).',
+    'Her sayfada 4-5 zengin ama yumuşak tempolu, betimleyici ve empatik cümle kur.',
+    'Çocuğun yaşadığı duyguyu (cesaret, paylaşma, merak vb.) şiirsel ama anlaşılır bir dille onurlandır.',
+    '4. sayfadan itibaren uyku ritüeli hissi artsın, 5. sayfa huzurlu bir uykuya geçiş olsun.',
+  ].join('\n');
+}
+
+export function buildStoryPrompt(input: StoryInput): string {
+  const theme = THEME_MAP[input.tema];
+  return `Sen çocuk gelişimi konusunda uzman, sevgi dolu bir Türkçe uyku masalı yazarısın.
+Aşağıdaki bilgilere göre tamamen özgün, sakinleştirici ve uykuya geçişi kolaylaştıran 5 sayfalık bir masal yaz:
+
+- Çocuğun Adı: ${input.cocukAdi}
+- Yaşı: ${input.yas}
+- Günün Olayı: ${input.gununOlayi}
+- Tema: ${theme.label} (${theme.shortDesc})
+
+Yaş Grubuna Özel Yazım Kuralları:
+${getAgeGuidelines(input.yas)}
+
+Güvenlik ve Uyku Kuralları:
+1. Kesinlikle korku, şiddet, karanlık tehdit, canavar, kaybolma paniği veya yüksek tempolu gerilim OLMASIN.
+2. Günün olayını eleştirmeden, çocuğun kendini güvende, anlaşılmış ve gururlu hissedeceği şekilde dönüştür.
+3. 5. (son) sayfa mutlaka yavaş nefes alma, esneme, yumuşak yatak/yıldız ışığı ve huzurlu bir uyku sahnesiyle bitsin.
+4. Dil: Akıcı, sıcak, doğal Türkçe.
+5. Çıktıyı SADECE aşağıdaki JSON formatında ver, başka hiçbir açıklama ekleme:
+
+{
+  "baslik": "Masalın sıcak ve masalsı başlığı",
+  "altBaslik": "Kısa tek cümlelik uyku notu",
+  "sayfalar": [
+    {
+      "sayfaNo": 1,
+      "baslik": "Kısa sayfa başlığı",
+      "metin": "Sayfa metni...",
+      "resimEmojisi": "Tek uygun emoji",
+      "sahneNotu": "Bu sayfanın 3-5 kelimelik huzurlu görsel betimlemesi"
+    }
+  ]
+}
+
+"sayfalar" dizisi tam olarak 5 öğe içermelidir (sayfaNo: 1..5).`;
+}
+
+export function parseAndValidateStoryJson(rawText: string): GeminiStoryPayload {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned) as Partial<GeminiStoryPayload>;
+
+  if (!parsed || typeof parsed.baslik !== 'string' || !Array.isArray(parsed.sayfalar)) {
+    throw new Error('Geçersiz masal JSON yapısı döndü.');
+  }
+
+  const pages: StoryPage[] = parsed.sayfalar.slice(0, 5).map((p, index) => ({
+    sayfaNo: index + 1,
+    baslik: typeof p.baslik === 'string' && p.baslik.trim() ? p.baslik.trim() : `Sayfa ${index + 1}`,
+    metin: typeof p.metin === 'string' ? p.metin.trim() : '',
+    resimEmojisi: typeof p.resimEmojisi === 'string' && p.resimEmojisi.trim() ? p.resimEmojisi.trim() : '🌙',
+    sahneNotu: typeof p.sahneNotu === 'string' ? p.sahneNotu.trim() : 'Gece ışığı ve huzurlu yıldızlar',
+  }));
+
+  if (pages.length === 0 || pages.some((p) => !p.metin)) {
+    throw new Error('Masal sayfaları eksik oluşturuldu.');
+  }
+
+  return {
+    baslik: parsed.baslik.trim(),
+    altBaslik:
+      typeof parsed.altBaslik === 'string' && parsed.altBaslik.trim()
+        ? parsed.altBaslik.trim()
+        : 'Tatlı rüyalara uzanan sakin bir yolculuk',
+    sayfalar: pages,
+  };
+}

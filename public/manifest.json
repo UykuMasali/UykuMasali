@@ -1,0 +1,19 @@
+{
+  "name": "YıldızMasal — Kişiselleştirilmiş Uyku Masalı",
+  "short_name": "YıldızMasal",
+  "description": "Çocuğunuzun adı ve günün olayıyla 5 sayfalık sakinleştirici, sesli uyku masalları üretin.",
+  "lang": "tr",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B1026",
+  "theme_color": "#0B1026",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
