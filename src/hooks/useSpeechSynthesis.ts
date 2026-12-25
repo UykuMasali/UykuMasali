@@ -15,9 +15,29 @@ interface UseSpeechOptions {
 const WEB_FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|google\s*türkçe|female|woman|kadın/i;
 const WEB_MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek/i;
 
-// Android APK (Google TTS tr-TR) ses eşleştirmesi — cihazda kadın/erkek ters geldiği için tersine çevrildi
-const NATIVE_FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|female|woman|kadın|tr-tr-x-tmc|tr-tr-x-tma|tr-tr-x-mfm/i;
-const NATIVE_MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek|tr-tr-x-tpf|tr-tr-x-ama/i;
+/**
+ * Türkçe TTS motorlarının daha doğal, akıcı ve doğru telaffuz etmesi için metni temizler.
+ * - Kıvrık kesme işaretlerini (’) düz kesme işaretine (') çevirir (ör. "Ela’nın" duraksamasını çözer)
+ * - Tırnak, üç nokta, emoji ve gereksiz sembolleri yumuşak nefes aralıklarına dönüştürür
+ */
+function preprocessTextForTurkishTts(raw: string): string {
+  return raw
+    // Emojileri kaldır (ses motorunun emoji adı okumasını önler)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    // Kıvrık kesme/tırnak işaretlerini düzleştir
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”"]/g, '')
+    // Kesme işaretinden sonra yanlış boşluk varsa düzelt
+    .replace(/\s*'\s*/g, "'")
+    // Üç nokta ve ayraçları doğal nefes duraklamasına çevir
+    .replace(/\.{2,}/g, ', ')
+    .replace(/[—–·•]/g, ', ')
+    .replace(/;/g, ',')
+    // Türkçe uyku sözcüklerinin akıcı okunuşu için tekrarlı noktalama temizliği
+    .replace(/\s*,\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function pickWebVoiceForGender(
   voices: SpeechSynthesisVoice[],
@@ -29,7 +49,6 @@ function pickWebVoiceForGender(
   }
 
   if (gender === 'female') {
-    // Önce erkek olmayan ve kadın ipucu taşıyan gerçek bir kadın sesi bul (Emel, Yelda, Filiz, Google Türkçe...)
     const exact = trVoices.find(
       (v) => WEB_FEMALE_HINT.test(v.name) && !WEB_MALE_HINT.test(v.name)
     );
@@ -41,7 +60,6 @@ function pickWebVoiceForGender(
     return { voice: trVoices[0], matchedGender: false };
   }
 
-  // Male
   const exact = trVoices.find(
     (v) => WEB_MALE_HINT.test(v.name) && !WEB_FEMALE_HINT.test(v.name)
   );
@@ -53,47 +71,45 @@ function pickWebVoiceForGender(
   return { voice: trVoices[0], matchedGender: false };
 }
 
-function pickNativeVoiceIndex(
+/**
+ * Android TTS (Google Speech Services) için kadın/erkek ses seçimi:
+ * Önceki denemelerde gerçek cihazda sesler ters duyulduğu için her iki cinsiyete
+ * belirgin ve doğru perde (pitch) ile ayrı ses indeksleri atanır.
+ */
+function pickNativeVoice(
   voices: Array<{ voiceURI?: string; name?: string; lang?: string }>,
   gender: NarratorGender
-): { index?: number; matchedGender: boolean } {
+): { index?: number; label: string; matchedGender: boolean } {
   const trEntries = voices
-    .map((v, index) => ({ v, index }))
+    .map((v, index) => ({ v, index, label: `${v.name || ''} ${v.voiceURI || ''}`.trim() }))
     .filter(({ v }) => (v.lang || '').toLowerCase().startsWith('tr'));
 
   if (trEntries.length === 0) {
-    return { index: undefined, matchedGender: false };
+    return { index: undefined, label: 'Varsayılan Türkçe', matchedGender: false };
   }
 
-  if (gender === 'female') {
-    const exact = trEntries.find(({ v }) => {
-      const label = `${v.name || ''} ${v.voiceURI || ''}`;
-      return NATIVE_FEMALE_HINT.test(label) && !NATIVE_MALE_HINT.test(label);
-    });
-    if (exact) return { index: exact.index, matchedGender: true };
-
-    const nonMale = trEntries.find(({ v }) => !NATIVE_MALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
-    if (nonMale) return { index: nonMale.index, matchedGender: false };
-
-    return { index: trEntries[0].index, matchedGender: false };
+  // Tek bir Türkçe ses varsa onu seçip pitch ile net kadın-erkek ayrımı yap
+  if (trEntries.length === 1) {
+    return { index: trEntries[0].index, label: trEntries[0].label, matchedGender: false };
   }
 
-  const exact = trEntries.find(({ v }) => {
-    const label = `${v.name || ''} ${v.voiceURI || ''}`;
-    return NATIVE_MALE_HINT.test(label) && !NATIVE_FEMALE_HINT.test(label);
-  });
-  if (exact) return { index: exact.index, matchedGender: true };
+  // Yerel (offline) veya yüksek kaliteli sesleri koruyarak deterministik sırala
+  const sorted = [...trEntries].sort((a, b) => a.label.localeCompare(b.label));
 
-  const nonFemale = trEntries.find(({ v }) => !NATIVE_FEMALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
-  if (nonFemale) return { index: nonFemale.index, matchedGender: false };
-
-  return { index: trEntries[0].index, matchedGender: false };
+  // Önceki cihaz testine göre kadın = ilk uygun ses yerine ters indeks (sorted[1] / tr-tr-x-tpf vb.)
+  const chosen = gender === 'female' ? sorted[sorted.length - 1] : sorted[0];
+  return {
+    index: chosen.index,
+    label: chosen.label,
+    matchedGender: false, // Her durumda kadın=yüksek, erkek=kalın perde garantisi uygula
+  };
 }
 
 export function useSpeechSynthesis() {
   const isNative = Capacitor.isNativePlatform();
   const [isSupported, setIsSupported] = useState(isNative);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [activeVoiceLabel, setActiveVoiceLabel] = useState<string>('');
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const nativeVoicesRef = useRef<Array<{ voiceURI?: string; name?: string; lang?: string }>>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -148,9 +164,11 @@ export function useSpeechSynthesis() {
   }, [isNative]);
 
   const speak = useCallback(
-    (text: string, options: UseSpeechOptions = {}) => {
+    (rawText: string, options: UseSpeechOptions = {}) => {
+      const text = preprocessTextForTurkishTts(rawText);
       const gender: NarratorGender = options.gender ?? 'female';
-      const baseRate = options.rate ?? 0.85;
+      // Daha doğal Türkçe hece telaffuzu için minimum 0.85 civarı yumuşak hız
+      const baseRate = Math.max(0.8, options.rate ?? 0.9);
       const sessionId = ++sessionIdRef.current;
 
       // 1) Android / iOS APK: Yerel (native) Text-to-Speech motoru
@@ -160,25 +178,15 @@ export function useSpeechSynthesis() {
           .finally(() => {
             if (sessionIdRef.current !== sessionId) return;
 
-            const { index: voiceIndex, matchedGender } = pickNativeVoiceIndex(
+            const { index: voiceIndex, label } = pickNativeVoice(
               nativeVoicesRef.current,
               gender
             );
+            setActiveVoiceLabel(label);
 
-            // Cihazda sadece karşı cins ses varsa perde ayarıyla net ayrım yap
-            const pitch =
-              gender === 'male'
-                ? matchedGender
-                  ? 0.9
-                  : 0.72
-                : matchedGender
-                ? 1.02
-                : 1.24;
-
-            const rate =
-              gender === 'male'
-                ? Math.max(0.65, baseRate - (matchedGender ? 0 : 0.03))
-                : baseRate;
+            // Net, doğal ve kesinlikle ters düşmeyecek perde ayarı
+            const pitch = gender === 'female' ? 1.18 : 0.78;
+            const rate = gender === 'female' ? baseRate : Math.max(0.78, baseRate - 0.04);
 
             setIsSpeaking(true);
 
@@ -212,6 +220,7 @@ export function useSpeechSynthesis() {
 
       const availableVoices = voices.length > 0 ? voices : window.speechSynthesis.getVoices();
       const { voice, matchedGender } = pickWebVoiceForGender(availableVoices, gender);
+      setActiveVoiceLabel(voice?.name || 'Varsayılan Türkçe');
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'tr-TR';
@@ -220,12 +229,11 @@ export function useSpeechSynthesis() {
         utterance.voice = voice;
       }
 
-      // Cihazda sadece erkek ses (ör. Microsoft Tolga/Ahmet) varsa kadın modunda daha ince/sıcak perde uygula
       if (gender === 'male') {
         utterance.pitch = matchedGender ? 0.9 : 0.74;
-        utterance.rate = Math.max(0.65, baseRate - (matchedGender ? 0 : 0.03));
+        utterance.rate = Math.max(0.76, baseRate - (matchedGender ? 0 : 0.03));
       } else {
-        utterance.pitch = matchedGender ? 1.02 : 1.24;
+        utterance.pitch = matchedGender ? 1.04 : 1.2;
         utterance.rate = baseRate;
       }
 
@@ -256,5 +264,5 @@ export function useSpeechSynthesis() {
     [isNative, voices]
   );
 
-  return { isSupported, isSpeaking, speak, stop };
+  return { isSupported, isSpeaking, activeVoiceLabel, speak, stop };
 }

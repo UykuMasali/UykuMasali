@@ -46,7 +46,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const [pageIndex, setPageIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const theme = THEME_MAP[story.tema];
-  const { isSupported, isSpeaking, speak, stop } = useSpeechSynthesis();
+  const { isSupported, isSpeaking, activeVoiceLabel, speak, stop } = useSpeechSynthesis();
 
   const totalPages = story.sayfalar.length;
   const currentPage = story.sayfalar[pageIndex] || story.sayfalar[0];
@@ -440,6 +440,11 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
         <span className="hidden sm:inline">Ok tuşlarıyla sayfa çevirebilirsiniz</span>
         <span className="sm:hidden">Sağa/sola kaydırarak çevirebilirsiniz</span>
       </div>
+      {activeVoiceLabel && (
+        <div className="mt-2 text-center text-[10px] text-[#7F86A4]">
+          Aktif ses: {activeVoiceLabel}
+        </div>
+      )}
     </div>
   );
 };
