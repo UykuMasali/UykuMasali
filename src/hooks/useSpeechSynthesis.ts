@@ -10,9 +10,14 @@ interface UseSpeechOptions {
   onEnd?: () => void;
 }
 
+// Web / Masaüstü (Edge, Chrome, Safari) ses eşleştirmesi
 // DİKKAT: "natural" kelimesi "Microsoft Ahmet Online (Natural)" gibi erkek seslerde de geçtiği için buraya konmamalıdır!
-const FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|google\s*türkçe|female|woman|kadın|tr-tr-x-tpf|tr-tr-x-ama/i;
-const MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek|tr-tr-x-tmc|tr-tr-x-tma|tr-tr-x-mfm/i;
+const WEB_FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|google\s*türkçe|female|woman|kadın/i;
+const WEB_MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek/i;
+
+// Android APK (Google TTS tr-TR) ses eşleştirmesi — cihazda kadın/erkek ters geldiği için tersine çevrildi
+const NATIVE_FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|female|woman|kadın|tr-tr-x-tmc|tr-tr-x-tma|tr-tr-x-mfm/i;
+const NATIVE_MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek|tr-tr-x-tpf|tr-tr-x-ama/i;
 
 function pickWebVoiceForGender(
   voices: SpeechSynthesisVoice[],
@@ -26,11 +31,11 @@ function pickWebVoiceForGender(
   if (gender === 'female') {
     // Önce erkek olmayan ve kadın ipucu taşıyan gerçek bir kadın sesi bul (Emel, Yelda, Filiz, Google Türkçe...)
     const exact = trVoices.find(
-      (v) => FEMALE_HINT.test(v.name) && !MALE_HINT.test(v.name)
+      (v) => WEB_FEMALE_HINT.test(v.name) && !WEB_MALE_HINT.test(v.name)
     );
     if (exact) return { voice: exact, matchedGender: true };
 
-    const nonMale = trVoices.find((v) => !MALE_HINT.test(v.name));
+    const nonMale = trVoices.find((v) => !WEB_MALE_HINT.test(v.name));
     if (nonMale) return { voice: nonMale, matchedGender: false };
 
     return { voice: trVoices[0], matchedGender: false };
@@ -38,11 +43,11 @@ function pickWebVoiceForGender(
 
   // Male
   const exact = trVoices.find(
-    (v) => MALE_HINT.test(v.name) && !FEMALE_HINT.test(v.name)
+    (v) => WEB_MALE_HINT.test(v.name) && !WEB_FEMALE_HINT.test(v.name)
   );
   if (exact) return { voice: exact, matchedGender: true };
 
-  const nonFemale = trVoices.find((v) => !FEMALE_HINT.test(v.name));
+  const nonFemale = trVoices.find((v) => !WEB_FEMALE_HINT.test(v.name));
   if (nonFemale) return { voice: nonFemale, matchedGender: false };
 
   return { voice: trVoices[0], matchedGender: false };
@@ -63,11 +68,11 @@ function pickNativeVoiceIndex(
   if (gender === 'female') {
     const exact = trEntries.find(({ v }) => {
       const label = `${v.name || ''} ${v.voiceURI || ''}`;
-      return FEMALE_HINT.test(label) && !MALE_HINT.test(label);
+      return NATIVE_FEMALE_HINT.test(label) && !NATIVE_MALE_HINT.test(label);
     });
     if (exact) return { index: exact.index, matchedGender: true };
 
-    const nonMale = trEntries.find(({ v }) => !MALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
+    const nonMale = trEntries.find(({ v }) => !NATIVE_MALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
     if (nonMale) return { index: nonMale.index, matchedGender: false };
 
     return { index: trEntries[0].index, matchedGender: false };
@@ -75,11 +80,11 @@ function pickNativeVoiceIndex(
 
   const exact = trEntries.find(({ v }) => {
     const label = `${v.name || ''} ${v.voiceURI || ''}`;
-    return MALE_HINT.test(label) && !FEMALE_HINT.test(label);
+    return NATIVE_MALE_HINT.test(label) && !NATIVE_FEMALE_HINT.test(label);
   });
   if (exact) return { index: exact.index, matchedGender: true };
 
-  const nonFemale = trEntries.find(({ v }) => !FEMALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
+  const nonFemale = trEntries.find(({ v }) => !NATIVE_FEMALE_HINT.test(`${v.name || ''} ${v.voiceURI || ''}`));
   if (nonFemale) return { index: nonFemale.index, matchedGender: false };
 
   return { index: trEntries[0].index, matchedGender: false };
