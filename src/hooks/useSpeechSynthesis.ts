@@ -96,12 +96,12 @@ function pickNativeVoice(
   // Yerel (offline) veya yüksek kaliteli sesleri koruyarak deterministik sırala
   const sorted = [...trEntries].sort((a, b) => a.label.localeCompare(b.label));
 
-  // Önceki cihaz testine göre kadın = ilk uygun ses yerine ters indeks (sorted[1] / tr-tr-x-tpf vb.)
-  const chosen = gender === 'female' ? sorted[sorted.length - 1] : sorted[0];
+  // Gerçek cihaz testinde ters geldiği için kadın = sorted[0], erkek = sorted[sorted.length - 1] olarak eşleştirildi
+  const chosen = gender === 'female' ? sorted[0] : sorted[sorted.length - 1];
   return {
     index: chosen.index,
     label: chosen.label,
-    matchedGender: false, // Her durumda kadın=yüksek, erkek=kalın perde garantisi uygula
+    matchedGender: true,
   };
 }
 
@@ -184,9 +184,9 @@ export function useSpeechSynthesis() {
             );
             setActiveVoiceLabel(label);
 
-            // Net, doğal ve kesinlikle ters düşmeyecek perde ayarı
-            const pitch = gender === 'female' ? 1.18 : 0.78;
-            const rate = gender === 'female' ? baseRate : Math.max(0.78, baseRate - 0.04);
+            // Doğal kadın / erkek perde dengesi
+            const pitch = gender === 'female' ? 1.08 : 0.88;
+            const rate = gender === 'female' ? baseRate : Math.max(0.78, baseRate - 0.03);
 
             setIsSpeaking(true);
 
