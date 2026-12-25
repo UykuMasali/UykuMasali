@@ -1,337 +1,307 @@
-import { Story, StoryInput, StoryPage } from '../types/story';
+import { Story, StoryInput, StoryPage, StoryThemeId } from '../types/story';
 import { THEME_MAP } from '../data/themes';
 import { buildStoryPrompt, parseAndValidateStoryJson } from './storyPrompts';
 
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
+const LAST_TITLE_KEY = 'yildizmasal_last_titles_v1';
+
 function createStoryId(): string {
   return `masal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/**
- * Günün olayından küçük, doğal bir ifade çıkarır (demo modu için).
- */
 function normalizeEvent(eventText: string): string {
   const trimmed = eventText.trim().replace(/\.+$/, '');
   if (!trimmed) return 'yeni şeyler deneyimledi';
   return trimmed.charAt(0).toLocaleLowerCase('tr-TR') + trimmed.slice(1);
 }
 
-/**
- * Gemini API anahtarı henüz girilmediğinde bile 3-4, 5-6 ve 7-8 yaş farkını
- * gerçekçi biçimde gösteren sıcak, kişiselleştirilmiş uyku masalı üreticisi.
- */
+function pickRandom<T>(items: T[], exclude?: (item: T) => boolean): T {
+  const pool = exclude ? items.filter((item) => !exclude(item)) : items;
+  const source = pool.length > 0 ? pool : items;
+  return source[Math.floor(Math.random() * source.length)];
+}
+
+function loadRecentTitles(): string[] {
+  try {
+    const raw = localStorage.getItem(LAST_TITLE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberTitle(title: string): void {
+  try {
+    const next = [title, ...loadRecentTitles().filter((t) => t !== title)].slice(0, 8);
+    localStorage.setItem(LAST_TITLE_KEY, JSON.stringify(next));
+  } catch {
+    // sessizce yoksay
+  }
+}
+
+interface ThemeVariations {
+  titles: Array<(name: string) => string>;
+  companions: Array<{ name: string; emoji: string; sound: string }>;
+  places: Array<{ name: string; emoji: string; scene: string }>;
+  openings: Array<(name: string, place: string) => string>;
+  reflections: Array<(name: string, companion: string, eventClean: string) => string>;
+  middles: Array<(companion: string, place: string, sound: string) => string>;
+  breathings: Array<(name: string) => string>;
+  endings: Array<(name: string, companion: string) => string>;
+}
+
+const THEME_VARIATIONS: Record<StoryThemeId, ThemeVariations> = {
+  uzay: {
+    titles: [
+      (n) => `${n} ve Uykucu Yıldız`,
+      (n) => `${n}’in Ay Işığı Gemisi`,
+      (n) => `${n} ve Gümüş Kuyruklu Yıldız`,
+      (n) => `${n}’in Gece Galaksisi`,
+      (n) => `${n} ile Uyuyan Gezegenler`,
+      (n) => `${n} ve Yıldız Tozu Yastığı`,
+    ],
+    companions: [
+      { name: 'minik kuyruklu yıldız', emoji: '🌠', sound: 'yumuşak bir çın sesi' },
+      { name: 'Gümüş Ay Tavşanı', emoji: '🐇', sound: 'tatlı bir ninni mırıltısı' },
+      { name: 'uykucu küçük astronot kedi', emoji: '🐱', sound: 'huzurlu bir mırlama' },
+      { name: 'sarı fenerli yıldız kuşu', emoji: '🕊️', sound: 'rüzgar çanı gibi bir melodi' },
+      { name: 'nebula kelebeği', emoji: '🦋', sound: 'ipeksi kanat fısıltısı' },
+      { name: 'kadife halkalı Satürn dostu', emoji: '🪐', sound: 'derin ve sakin bir uğultu' },
+    ],
+    places: [
+      { name: 'pamuk bulutlu Ay bahçesi', emoji: '🌙', scene: 'Ay ışığında parlayan sakin bahçe' },
+      { name: 'altın halkalı uyku gezegeni', emoji: '🪐', scene: 'Altın halkalar arasında huzur' },
+      { name: 'yıldız tozundan yumuşak gemi', emoji: '🚀', scene: 'Yıldızların arasında süzülen gemi' },
+      { name: 'mor ve lacivert rüya bulutsusu', emoji: '🌌', scene: 'Sıcak renkli gece bulutsusu' },
+      { name: 'parlayan minik uydu köşkü', emoji: '⭐', scene: 'Gökyüzünde sessiz ışık köşkü' },
+    ],
+    openings: [
+      (n, p) => `Gece olduğunda gökyüzü kadife bir laciverte büründü. ${n} pencereden bakınca ${p} usulca göz kırptı. Günün tüm yorgunluğu geride kalmış, sıcak bir uyku saati başlamıştı.`,
+      (n, p) => `Odanın ışıkları kısıldığında tavan ${p} gibi yumuşacık bir parıltıyla doldu. ${n} gülümseyerek yorganına biraz daha sarıldı. Yıldızlar bu akşam onun için özel bir yol çizmişti.`,
+      (n, p) => `Akşamın en sakin anında, ${n} derin bir sessizliğin içinde ${p} hayal etti. Uzaklarda ne bir gürültü ne de bir acele vardı; sadece sıcak sarı bir ay ışığı odayı ısıtıyordu.`,
+    ],
+    reflections: [
+      (n, c, ev) => `Tam o sırada ${c} yanına süzüldü. ${n} bugün ${ev}; bunu kalbinde güzel bir anı gibi taşıyordu. "${n}, bugün büyümek için çok güzel bir adım attın, şimdi dinlenmeyi hak ettin," diye fısıldadı.`,
+      (n, c, ev) => `${c} sıcacık gülümseyerek ${n}’e yaklaştı. Bugün ${ev} ama artık her şey sakin ve güvendeydi. "Yıldızlar da bazen yorulur ve gece ışığını kısıp dinlenir," dedi şefkatle.`,
+      (n, c, ev) => `${n} ile ${c} yan yana oturdu. Bugün ${ev} diye biraz düşündükten sonra kalbi hafifledi. "${c}, sen de çok naziksin," dedi ${n} gülümseyerek.`,
+    ],
+    middles: [
+      (c, p, s) => `Birlikte ${p} üzerinden yavaşça geçtiler. Her taraftan ${s} yükseliyor, gökyüzü beşik gibi usulca sallanıyordu. Yıldızlar tek tek ışıklarını biraz daha kıstı.`,
+      (c, p, s) => `${c} yol boyunca ${s} çıkardı ve bütün gezegenler esnemeye başladı. ${p} içinde zaman sanki pamuk kadar hafif ve yavaştı.`,
+      (c, p, s) => `Gökyüzünün sakin köşesinde ${s} duyuluyordu. ${p} her şeyi yumuşacık bir örtü gibi sarmış, tüm evren uykuya hazırlanmıştı.`,
+    ],
+    breathings: [
+      (n) => `${n} burnundan derin ve sakin bir nefes aldı, yavaşça verdi. Omuzları gevşedi, göz kapakları tatlı bir ağırlıkla kapandı.`,
+      (n) => `Yıldız ışığı ${n}’in alnını usulca okşadı. ${n} "huuu" diye uzun bir nefes verdi; içindeki her düşünce küçük bir yıldız gibi uzağa süzüldü.`,
+      (n) => `${n} içinden üçe kadar sayarak nefes aldı ve yumuşacık bıraktı. Nefesi sakin bir melodiye, yatağı ise sıcacık bir buluta dönüştü.`,
+    ],
+    endings: [
+      (n, c) => `${c} son bir kez göz kırpıp iyi geceler diledi. ${n} şimdi sıcak yatağında, güvende ve mutlu. İyi geceler ${n}, mışıl mışıl uyu.`,
+      (n, c) => `Yıldızlar sabaha kadar ${n}’e yumuşak ışık tutacak. ${c} da kendi bulutuna kıvrılıp uyudu. Tatlı rüyalar sevgili ${n}.`,
+      (n, c) => `Bütün galaksi şimdi derin bir uykuda. ${n} yorganının altında gülümseyerek uyudu; ${c} uzaktan ona ninnisini fısıldamaya devam etti.`,
+    ],
+  },
+  orman: {
+    titles: [
+      (n) => `${n} ve Ateşböceği`,
+      (n) => `${n}’in Fısıldayan Ormanı`,
+      (n) => `${n} ile Uykulu Baykuş`,
+      (n) => `${n}’in Yosun Yastığı`,
+      (n) => `${n} ve Altın Yaprak`,
+      (n) => `${n}’in Gece Patikası`,
+    ],
+    companions: [
+      { name: 'minik sarı ateşböceği', emoji: '✨', sound: 'ince bir yaprak hışırtısı' },
+      { name: 'tombul yavru baykuş', emoji: '🦉', sound: 'yumuşak bir huu huu ninnisi' },
+      { name: 'bilge orman kaplumbağası', emoji: '🐢', sound: 'sakin bir dere şırıltısı' },
+      { name: 'pofuduk sincap dostu', emoji: '🐿️', sound: 'tatlı bir esinti sesi' },
+      { name: 'minik kirpi', emoji: '🦔', sound: 'ılık yağmur damlası ritmi' },
+      { name: 'gece kelebeği', emoji: '🦋', sound: 'kadife bir rüzgar fısıltısı' },
+    ],
+    places: [
+      { name: 'yosunlarla kaplı sakin çamlık', emoji: '🌲', scene: 'Ay ışığında dingin çam ormanı' },
+      { name: 'altın fener çiçekli patika', emoji: '🌼', scene: 'Sarı fener çiçekleri ve huzur' },
+      { name: 'dere kenarındaki uyku kayası', emoji: '🍃', scene: 'Şırıldayan dere ve yumuşak yapraklar' },
+      { name: 'dev meşe ağacının sıcak gölgesi', emoji: '🌳', scene: 'Güvenli ve sakin meşe dalı' },
+    ],
+    openings: [
+      (n, p) => `Güneş tepelerin arkasına saklanınca orman altın rengi yumuşak bir ışığa büründü. ${n} kendini ${p} içinde hayal etti. Toprak taze çam kokuyor, her yer güven veriyordu.`,
+      (n, p) => `Akşam serinliği yaprakları usulca sallarken ${n}’in gözünde ${p} canlandı. Kuşlar çoktan yuvalarına dönmüş, orman tatlı bir uyku sessizliğine girmişti.`,
+      (n, p) => `Gece yavaşça indiğinde ${p} minik ışıklarla aydınlandı. ${n} o ışıkları takip ederken içindeki tüm telaş yaprak gibi uçup gitti.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} yanına gelip oturdu. ${n} bugün ${ev}; dostu ona sevgiyle baktı. "Her ağaç yavaş yavaş büyür, sen de bugün çok güzel bir adım attın," diye fısıldadı.`,
+      (n, c, ev) => `Yumuşacık yosunların üzerinde ${c} ile sohbet ettiler. Bugün ${ev} diye aklından geçince ${c}, "Şimdi kalbini dinlendirme vakti, her şey yolunda," dedi.`,
+      (n, c, ev) => `${n} ile ${c} el ele dinlendi. Bugün ${ev} ama ormanın sıcak sessizliği her anıyı tatlı ve hafif bir rüyaya çeviriyordu.`,
+    ],
+    middles: [
+      (c, p, s) => `Birlikte ${p} boyunca ağır ağır yürüdüler. Etrafa ${s} yayılıyor, ağaç dalları ninnili bir beşik gibi sallanıyordu.`,
+      (c, p, s) => `${c} ile oturup ${s} dinlediler. Bütün orman canlıları esnemeye başlamış, ${p} sıcacık bir uyku battaniyesi gibi sakinleşmişti.`,
+      (c, p, s) => `Yaprakların arasından ${s} duyuluyordu. ${p} içinde ne bir gürültü ne de bir korku vardı; sadece yumuşak bir akşam huzuru kalmıştı.`,
+    ],
+    breathings: [
+      (n) => `${n} mis gibi çam kokusunu derin bir nefesle içine çekti ve yavaşça bıraktı. Elleri ve omuzları tamamen gevşedi.`,
+      (n) => `${n} burnundan sakin bir nefes aldı, yavaşça verdi. İçindeki bütün düşünceler dere suyunda süzülen yapraklar gibi uzaklaştı.`,
+      (n) => `Göz kapakları ağırlaşırken ${n} üç kez derin nefes aldı. Kalbi sakin, yüzü gülümser ve içi huzur doluydu.`,
+    ],
+    endings: [
+      (n, c) => `Bütün orman şimdi uyudu. ${c} da yuvasına çekilip ${n}’e iyi geceler diledi. Mışıl mışıl uyu sevgili ${n}.`,
+      (n, c) => `${n} sıcak yorganına sarıldı; dışarıda ${c} ona tatlı rüyalar gönderdi. İyi geceler ${n}.`,
+      (n, c) => `Yıldızlar ağaç tepelerinde parlıyor. ${n} güvende, sıcak ve mutlu; ${c} sabaha kadar huzurla nöbet tutuyor.`,
+    ],
+  },
+  deniz: {
+    titles: [
+      (n) => `${n} ve Uykucu Balina`,
+      (n) => `${n}’in Sakin İnci Denizi`,
+      (n) => `${n} ile Bilge Kaplumbağa`,
+      (n) => `${n}’in Dalga Ninnisi`,
+      (n) => `${n} ve Parlayan Deniz Kabuğu`,
+    ],
+    companions: [
+      { name: 'nazik dev mavi balina', emoji: '🐋', sound: 'derin ve rahatlatıcı bir şarkı' },
+      { name: 'bilge deniz kaplumbağası', emoji: '🐢', sound: 'yumuşak bir dalga fısıltısı' },
+      { name: 'minik inci denizatı', emoji: '🫧', sound: 'baloncuk gibi hafif bir tını' },
+      { name: 'pırıl pırıl deniz yıldızı', emoji: '⭐', sound: 'sakin bir sahil esintisi' },
+    ],
+    places: [
+      { name: 'sakin mavi mercan koyu', emoji: '🌊', scene: 'Ay ışığında parlayan sakin koy' },
+      { name: 'inci ışıklı deniz kabuğu evi', emoji: '🐚', scene: 'Sıcak ışıklı deniz kabuğu' },
+      { name: 'yavaş sallanan dalga beşiği', emoji: '🫧', scene: 'Beşik gibi sallanan yumuşak sular' },
+    ],
+    openings: [
+      (n, p) => `Ay ışığı denizin üzerine gümüş bir yol çizdi. ${n} gözlerini kapattığında ${p} usulca belirdi. Su ılık, berrak ve çok sakindi.`,
+      (n, p) => `Akşam dalgaları kıyıya hafifçe dokunurken ${n} kendini ${p} içinde hayal etti. Günün bütün sesleri derin bir huzura dönüşmüştü.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} yumuşacık bir gülümsemeyle yaklaştı. ${n} bugün ${ev}; "Tıpkı sakin dalgalar gibi senin de dinlenmeye hakkın var," dedi.`,
+      (n, c, ev) => `Birlikte suyun üzerinde süzüldüler. Bugün ${ev} ama ${c} her şeyin ne kadar güvenli ve güzel olduğunu hatırlattı.`,
+    ],
+    middles: [
+      (c, p, s) => `${p} boyunca ${s} yayıldı. Balıklar yavaş yavaş mercanların arasına saklanıp uykuya daldı.`,
+      (c, p, s) => `${c} ile birlikte ${s} dinlediler. Dalgalar tüm denizi bir beşik gibi usulca salladı.`,
+    ],
+    breathings: [
+      (n) => `${n} derin bir nefes aldı, yavaşça bıraktı. Tüm düşünceler küçük birer su baloncuğu gibi yukarı süzülüp kayboldu.`,
+      (n) => `${n} sakin dalgaların ritmine uyarak üç kez derin nefes aldı. Omuzları tamamen rahatladı ve gözleri ağırlaştı.`,
+    ],
+    endings: [
+      (n, c) => `Şimdi ${n} sıcacık yatağında. ${c} uzaktan ona son bir iyi geceler fısıldadı. Mışıl mışıl uyu ${n}.`,
+      (n, c) => `Deniz uyudu, dalgalar sustu. ${n} da ${c} gibi tatlı rüyalara daldı. İyi geceler.`,
+    ],
+  },
+  bulut: {
+    titles: [
+      (n) => `${n} ve Pamuk Bulut`,
+      (n) => `${n}’in Bulut Krallığı`,
+      (n) => `${n} ile Ay Yastığı`,
+      (n) => `${n}’in Gökkuşağı Rüyası`,
+    ],
+    companions: [
+      { name: 'tombul pamuk bulut', emoji: '☁️', sound: 'yumuşacık bir esinti ninnisi' },
+      { name: 'minik beyaz güvercin', emoji: '🕊️', sound: 'sakin bir kanat fısıltısı' },
+      { name: 'sıcak ışıklı yıldız perisi', emoji: '🌟', sound: 'tatlı bir çıngırak melodisi' },
+    ],
+    places: [
+      { name: 'pamuk yastıklı bulut bahçesi', emoji: '☁️', scene: 'Gökyüzünde yumuşacık yastıklar' },
+      { name: 'ay ışığından sıcacık köprü', emoji: '🌙', scene: 'Sarı ışıkla parlayan bulut köprü' },
+      { name: 'uyuyan gökkuşağı tepesi', emoji: '🌈', scene: 'Pastel renkli sakin tepe' },
+    ],
+    openings: [
+      (n, p) => `Gece olduğunda ${n} kendini ${p} üzerinde hayal etti. Altındaki her şey yastık kadar yumuşak, etrafı ay ışığı kadar sıcaktı.`,
+      (n, p) => `Yıldızlar ışıklarını yakarken ${p} yavaşça ${n}’in penceresine yaklaştı. Tatlı bir uyku yolculuğu başlamıştı.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} gelip ${n}’in yanına kıvrıldı. Bugün ${ev}; "Bugün harikaydın, şimdi pamuk gibi hafif olma vakti," diye fısıldadı.`,
+      (n, c, ev) => `${n} ile ${c} yan yana gökyüzünü izledi. Bugün ${ev} ama artık kalbi sıcacık ve huzur doluydu.`,
+    ],
+    middles: [
+      (c, p, s) => `${p} üzerinde süzülürken ${s} duyuluyordu. Tüm bulutlar esneyerek yorgan gibi birbirine sokuldu.`,
+      (c, p, s) => `${c} ile birlikte ${s} dinlediler. Gökyüzündeki her şey tüy kadar hafif ve sessizdi.`,
+    ],
+    breathings: [
+      (n) => `${n} derin bir nefes aldı, yavaşça verdi. Vücudu bir bulut kadar hafifledi, gözleri tatlı bir uykuyla kapandı.`,
+      (n) => `${n} burnundan yumuşak bir nefes alıp bıraktı. Tüm yorgunluk sıcak bir esintiyle uçup gitti.`,
+    ],
+    endings: [
+      (n, c) => `Şimdi ${n} sıcacık yatağında, ${c} da penceresinde nöbette. İyi geceler ${n}, tatlı rüyalar.`,
+      (n, c) => `Pamuk bulutlar sabaha kadar ${n}’i sarıp ısıtacak. ${c} iyi geceler diledi, mışıl mışıl uyu.`,
+    ],
+  },
+};
+
+function shortenForYoung(text: string): string {
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  return sentences.slice(0, 2).join(' ');
+}
+
 function buildPersonalizedDemoStory(input: StoryInput): Story {
   const name = input.cocukAdi.trim() || 'Küçük Yıldız';
   const age = input.yas;
   const eventClean = normalizeEvent(input.gununOlayi);
   const theme = THEME_MAP[input.tema];
+  const vars = THEME_VARIATIONS[input.tema] || THEME_VARIATIONS.uzay;
+  const recentTitles = loadRecentTitles();
+
+  const titleFn = pickRandom(vars.titles, (fn) => recentTitles.includes(fn(name)));
+  const baslik = titleFn(name);
+  rememberTitle(baslik);
+
+  const companion = pickRandom(vars.companions);
+  const place = pickRandom(vars.places);
+  const openingRaw = pickRandom(vars.openings)(name, place.name);
+  const reflectionRaw = pickRandom(vars.reflections)(name, companion.name, eventClean);
+  const middleRaw = pickRandom(vars.middles)(companion.name, place.name, companion.sound);
+  const breathingRaw = pickRandom(vars.breathings)(name);
+  const endingRaw = pickRandom(vars.endings)(name, companion.name);
 
   const isYoung = age <= 4;
-  const isMid = age >= 5 && age <= 6;
 
-  let baslik = '';
-  let altBaslik = '';
-  let sayfalar: StoryPage[] = [];
-
-  if (input.tema === 'uzay') {
-    baslik = isYoung
-      ? `${name} ve Uykucu Yıldız`
-      : `${name}’in Ay Işığı Gemisi`;
-    altBaslik = `${name} için sakin yıldızlar arasında ${age} yaş uyku masalı`;
-
-    sayfalar = isYoung
-      ? [
-          {
-            sayfaNo: 1,
-            baslik: 'Sarı Pırıltı',
-            metin: `Gece oldu, gökyüzü laciverte boyandı. Küçük ${name} pencereden baktı. Pırıl pırıl bir yıldız ona göz kırptı.`,
-            resimEmojisi: '🌟',
-            sahneNotu: 'Pencerede gülümseyen sarı yıldız',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Yumuşak Gemi',
-            metin: `${name} yumuşacık bir yıldız yastığına oturdu. Bugün ${eventClean}. Yıldız, "Aferin sana, burası çok rahat," dedi.`,
-            resimEmojisi: '🚀',
-            sahneNotu: 'Pamuk gibi bulutlarda uzay gemisi',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Sessiz Gezegen',
-            metin: 'Minik gezegenler yavaş yavaş döndü. Herkes fısıldayarak konuştu. Şşş, yıldızlar da dinleniyor.',
-            resimEmojisi: '🪐',
-            sahneNotu: 'Yavaş dönen uyku gezegeni',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Ay Dede Ninni Söylüyor',
-            metin: `Ay Dede sarı ışığını örttü. ${name} derin bir nefes aldı, hımm... Göz kapakları ağırlaştı.`,
-            resimEmojisi: '🌙',
-            sahneNotu: 'Sıcak sarı ışıklı Ay Dede',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Mışıl Mışıl Uyku',
-            metin: `Şimdi ${name} sıcak yatağında. Yıldızlar yukarıdan bekçi oldu. İyi geceler ${name}, mışıl mışıl uyu.`,
-            resimEmojisi: '😴',
-            sahneNotu: 'Yıldızların altında huzurlu uyku',
-          },
-        ]
-      : isMid
-      ? [
-          {
-            sayfaNo: 1,
-            baslik: 'Gümüş Pencere',
-            metin: `Oda sessizleştiğinde, ${name}’in tavanında küçük bir altın ışık belirdi. Bu ışık, uzaklardaki Sakin Yıldız’ın selamıydı. Gece, günün bütün yorgunluğunu pamuk gibi toplamaya başlamıştı.`,
-            resimEmojisi: '✨',
-            sahneNotu: 'Tavanda süzülen altın ışık',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Günün Küçük İzi',
-            metin: `${name} hayalinde yıldız tozundan bir gemiye bindi. Bugün ${eventClean} ama şimdi kalbi sıcacık ve hafifti. Gemi onu hiçbir yere acele etmeden, yumuşacık bir yolculuğa çıkardı.`,
-            resimEmojisi: '🚀',
-            sahneNotu: 'Yıldız tozuyla parlayan gemi',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Kadife Satürn',
-            metin: 'Pencereden mor ve altın halkaları olan uykulu bir gezegen göründü. Halkalarından sakin bir ninni sesi geliyordu. Her şey o kadar yavaştı ki, zaman bile esnemeye başladı.',
-            resimEmojisi: '🪐',
-            sahneNotu: 'Altın halkalı sakin gezegen',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Işık Battaniyesi',
-            metin: `Ay Dede, ${name}’in omuzlarına görünmez bir ışık battaniyesi örttü. ${name} burnundan derin bir nefes aldı ve yavaşça verdi. İçindeki her düşünce bir balon gibi uçup gitti.`,
-            resimEmojisi: '🌙',
-            sahneNotu: 'Omuzları saran sıcak ay ışığı',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Rüya İstasyonu',
-            metin: `Gemi usulca ${name}’in sıcak yatağına indi. Yıldızlar tek tek ışıklarını biraz daha kıstı. İyi geceler sevgili ${name}, sabaha kadar en tatlı rüyalar seninle olsun.`,
-            resimEmojisi: '😴',
-            sahneNotu: 'Kısık yıldızlar ve derin uyku',
-          },
-        ]
-      : [
-          {
-            sayfaNo: 1,
-            baslik: 'Gökyüzünün Çağrısı',
-            metin: `Akşam serinliği pencereden içeri süzüldüğünde, ${name} derin lacivert gökyüzündeki binlerce yıldızı izliyordu. Günün bütün sesleri yavaş yavaş azalmış, evin içinde huzurlu bir sessizlik kalmıştı. Tam o sırada, her zamankinden daha yumuşak parlayan bir yıldız ona doğru yaklaştı. Bu, sadece uyku vaktini bilen çocukların görebildiği Ay Işığı Gemisi’nin işaretiydi.`,
-            resimEmojisi: '✨',
-            sahneNotu: 'Derin lacivert gökte parlayan yıldız',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Cesur Kalbin Yolculuğu',
-            metin: `${name} gözlerini hafifçe kapattı ve kendini yıldız ışığından dokunmuş rahat bir koltukta buldu. Bugün ${eventClean}; bu deneyim kalbinde küçük ama parlak bir iz bırakmıştı. Geminin nazik kaptanı olan Gümüş Ay, "Büyümek bazen küçük adımlar atmaktır, ama sen bu akşam dinlenmeyi fazlasıyla hak ettin," diye fısıldadı.`,
-            resimEmojisi: '🚀',
-            sahneNotu: 'Ay ışığından yumuşak koltuk',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Ninni Çalan Halkalar',
-            metin: 'Gemi sessizce süzülerek altın halkaları olan dev bir gezegenin yanından geçti. Halkalar birbirine değdikçe uzaklardan gelen bir rüzgar çanı gibi dinlendirici sesler çıkarıyordu. Uzayda ne bir acele ne de bir gürültü vardı. Her yıldız kendi ritminde yavaşça yanıp sönüyor, tüm galaksi uykuya hazırlanıyordu.',
-            resimEmojisi: '🪐',
-            sahneNotu: 'Rüzgar çanı gibi çınlayan halkalar',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Yavaşlayan Nefesler',
-            metin: `Dönüş yolunda ${name} derin ve yumuşak bir nefes aldı. İçinden üçe kadar sayıp nefesini yavaşça bırakırken omuzlarının gevşediğini hissetti. Bugün yaşadığı her şey artık güvenli bir anıya dönüşmüş, zihnindeki tüm pencereler tatlı bir gece esintisiyle kapanmıştı. Yıldız ışığı göz kapaklarını usulca okşuyordu.`,
-            resimEmojisi: '🌙',
-            sahneNotu: 'Yıldız ışığı altında derin nefes',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Yıldızların Altında Huzur',
-            metin: `Ay Işığı Gemisi hiçbir ses çıkarmadan ${name}’in yumuşak yatağına kondu. Ay Dede son bir kez ışığını biraz daha kısıp odaya sıcak bir sarı renk bıraktı. ${name} yorganına sarıldı, gülümsedi ve kendini güvenli rüyalara bıraktı. İyi geceler cesur ${name}, sabaha kadar mışıl mışıl uyu.`,
-            resimEmojisi: '😴',
-            sahneNotu: 'Sarı gece ışığında huzurlu uyku',
-          },
-        ];
-  } else if (input.tema === 'orman') {
-    baslik = isYoung
-      ? `${name} ve Ateşböceği`
-      : `${name}’in Fısıldayan Ormanı`;
-    altBaslik = `${name} için ateşböcekleri ışığında ${age} yaş uyku masalı`;
-
-    sayfalar = isYoung
-      ? [
-          {
-            sayfaNo: 1,
-            baslik: 'Minik Işık',
-            metin: `Akşam oldu, orman uyudu. Küçük ${name} yeşil yosunlara baktı. Minik bir ateşböceği "Fıt, fıt" diye parladı.`,
-            resimEmojisi: '🌲',
-            sahneNotu: 'Gece ormanında parlayan minik ışık',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Yumuşak Kalp',
-            metin: `Tatlı sincap geldi, ${name}’in yanına oturdu. Bugün ${eventClean}. Sincap, "Olsun, sen çok iyi bir çocuksun," dedi.`,
-            resimEmojisi: '🐿️',
-            sahneNotu: 'Yosunlarda oturan sevimli sincap',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Baykuşun Şarkısı',
-            metin: 'Ağacın dalında tombul bir baykuş vardı. "Huu huu, iyi geceler," dedi yavaşça. Yapraklar hışır hışır sallandı.',
-            resimEmojisi: '🦉',
-            sahneNotu: 'Dalda esneyen sevimli baykuş',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Yosun Yastık',
-            metin: `Ateşböcekleri sarı bir örtü oldu. ${name} derin bir nefes aldı, yavaşça verdi. Gözleri usulca kapandı.`,
-            resimEmojisi: '✨',
-            sahneNotu: 'Sarı ateşböceği örtüsü',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Tatlı Uykular',
-            metin: `Orman sustu, kuşlar uyudu. ${name} da sıcak yatağında uyudu. İyi geceler ${name}, mışıl mışıl uyu.`,
-            resimEmojisi: '💤',
-            sahneNotu: 'Ay ışığında uyuyan büyülü orman',
-          },
-        ]
-      : isMid
-      ? [
-          {
-            sayfaNo: 1,
-            baslik: 'Fener Çiçeği',
-            metin: `Güneş ağaçların arkasına saklandığında, büyülü orman altın rengi küçük fenerlerle aydınlandı. ${name} yumuşak yosunların üzerinde yürürken ayakkabıları hiç ses çıkarmıyordu. Akşam rüzgarı yapraklara tatlı bir ninni fısıldamaya başlamıştı.`,
-            resimEmojisi: '🌲',
-            sahneNotu: 'Altın fenerli sakin orman',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Günün Küçük Öyküsü',
-            metin: `Dere kenarındaki bilge kaplumbağa, ${name}’e yer açtı. Bugün ${eventClean} ama orman ona hiçbir acele etmeden dinlenmeyi öğretiyordu. "Her çiçek kendi zamanında açar, her çocuk da yavaş yavaş öğrenir," dedi kaplumbağa gülümseyerek.`,
-            resimEmojisi: '🐢',
-            sahneNotu: 'Dere kenarında gülümseyen kaplumbağa',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Uykulu Baykuş',
-            metin: 'Yüksek meşe ağacının dalında yumuşacık tüylü bir baykuş gerindi. Kanatlarını yavaşça kapatıp etrafı izledi. "Şşş, ağaçlar bile artık uyku moduna geçti," diye fısıldadı tatlı bir sesle.',
-            resimEmojisi: '🦉',
-            sahneNotu: 'Meşe dalında dinlenen baykuş',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Ateşböceği Battaniyesi',
-            metin: `Yüzlerce ateşböceği, ${name}’in etrafında yavaşça dans ederek ılık bir ışık çemberi çizdi. ${name} derin bir nefes alıp verdi. Omuzları rahatladı, kalbi yumuşacık bir huzurla doldu.`,
-            resimEmojisi: '✨',
-            sahneNotu: 'Sarı ışık çemberi çizen ateşböcekleri',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Ormanın İyi Geceleri',
-            metin: `Bütün orman şimdi derin bir uykudaydı. ${name} sıcak yatağına döndüğünde ateşböceğinin bir tanesi penceresinde ona son kez göz kırptı. İyi geceler sevgili ${name}, sabaha kadar tatlı rüyalar.`,
-            resimEmojisi: '💤',
-            sahneNotu: 'Pencerede göz kırpan ateşböceği',
-          },
-        ]
-      : [
-          {
-            sayfaNo: 1,
-            baslik: 'Altın Yaprakların Saati',
-            metin: `Gün batımının son sıcak tonları ağaç tepelerine yayıldığında, ${name} kendini sessiz ve güvenli bir orman patikasında hayal etti. Toprak taze yağmur ve çam yaprağı kokuyor, rüzgar dalların arasından bir ninni gibi süzülüyordu. Her adımda günün karmaşası geride kalıyor, yerini berrak ve dingin bir akşam alıyordu.`,
-            resimEmojisi: '🌲',
-            sahneNotu: 'Gün batımında sakin orman patikası',
-          },
-          {
-            sayfaNo: 2,
-            baslik: 'Bilge Çam Ağacı',
-            metin: `${name} yaşlı ama çok şefkatli bir çam ağacının gölgesine yaslandı. Bugün ${eventClean}; bu anı şimdi rüzgarın hafifliğiyle yumuşamıştı. Yaşlı ağaç yapraklarını hışırdatarak, "Duygularımız da mevsimler gibidir; gelir, bize bir şey öğretir ve sakinleşir," diye fısıldadı.`,
-            resimEmojisi: '🍃',
-            sahneNotu: 'Şefkatli çam ağacının gölgesi',
-          },
-          {
-            sayfaNo: 3,
-            baslik: 'Ateşböceği Fenerleri',
-            metin: 'Karanlık iyice yumuşadığında, çimenlerin arasından minik altın ışıklar yükseldi. Ateşböcekleri sanki bir orkestra gibi ağır ağır dans ediyor, ormanın her köşesine sıcak bir sarı parıltı bırakıyordu. Uzakta bir dere şırıldıyor, dalların üzerinde uyuyan kuşlar tüy tüy ısınıyordu.',
-            resimEmojisi: '✨',
-            sahneNotu: 'Altın ışıklarla dans eden ateşböcekleri',
-          },
-          {
-            sayfaNo: 4,
-            baslik: 'Yumuşayan Nefes',
-            metin: `${name} çam kokulu havayı derin bir nefesle içine çekti ve yavaşça bıraktı. Elleri, omuzları ve kaşları birer birer gevşedi. Gece gökyüzü ağaçların arasından kadife bir perde gibi görünüyordu; her şey güvendeydi ve düşünülmesi gereken hiçbir şey kalmamıştı.`,
-            resimEmojisi: '🦉',
-            sahneNotu: 'Kadife gökyüzüne bakan sakin orman',
-          },
-          {
-            sayfaNo: 5,
-            baslik: 'Huzurlu Uyku',
-            metin: `Ormanın sessiz melodisi ${name}’i usulca yatağına taşıdı. Yorganı bir yosun battaniyesi kadar yumuşak, yastığı bir bulut kadar hafifti. İyi geceler sevgili ${name}, sabaha kadar en huzurlu rüyalar seninle olsun.`,
-            resimEmojisi: '😴',
-            sahneNotu: 'Sıcak yorganın altında derin uyku',
-          },
-        ];
-  } else {
-    // Deniz veya Bulut temaları için dinamik sakin uyku masalı
-    const isSea = input.tema === 'deniz';
-    baslik = isYoung
-      ? `${name} ve ${isSea ? 'Uykucu Balina' : 'Pamuk Bulut'}`
-      : `${name}’in ${isSea ? 'Sakin İnci Denizi' : 'Ay Işığı Bulutları'}`;
-    altBaslik = `${name} için ${theme.label.toLocaleLowerCase('tr-TR')} temalı ${age} yaş uyku masalı`;
-
-    sayfalar = [
-      {
-        sayfaNo: 1,
-        baslik: isSea ? 'Mavi Pırıltı' : 'Pamuk Merdiven',
-        metin: isYoung
-          ? `Gece oldu, her yer sakinleşti. Küçük ${name} ${isSea ? 'sakin mavi sulara' : 'yumuşacık bulutlara'} baktı. Her şey pırıl pırıl ve çok sıcaktı.`
-          : `Akşam çöktüğünde ${name}’in odası ${isSea ? 'deniz kabuklarının yumuşak ışıltısı' : 'pamuk gibi bulutların sıcak gölgesi'} ile doldu. Günün bütün sesleri yavaşça uzaklaşmış, geriye sadece huzurlu bir akşam kalmıştı.`,
-        resimEmojisi: isSea ? '🐚' : '☁️',
-        sahneNotu: isSea ? 'Parıldayan sakin deniz kabukları' : 'Yumuşacık pamuk bulutlar',
-      },
-      {
-        sayfaNo: 2,
-        baslik: 'Günün Küçük Anısı',
-        metin: isYoung
-          ? `${name} ${isSea ? 'sevimli kaplumbağa' : 'tatlı bir yıldız'} ile tanıştı. Bugün ${eventClean}. Dostu ona, "Aferin sana, şimdi dinlenme vakti," dedi.`
-          : `${name} bugün ${eventClean}. ${isSea ? 'Bilge bir deniz kaplumbağası' : 'Sıcak ışıklı bir bulut dostu'} ona gülümseyerek yaklaştı: "Bugün yaptığın her şey çok değerliydi. Şimdi yüreğini dinlendirebilirsin," diye fısıldadı.`,
-        resimEmojisi: isSea ? '🐢' : '🌟',
-        sahneNotu: isSea ? 'Gülümseyen deniz kaplumbağası' : 'Sıcak ışıklı bulut dostu',
-      },
-      {
-        sayfaNo: 3,
-        baslik: isSea ? 'Yavaş Dalgalar' : 'Yastık Köşkü',
-        metin: isYoung
-          ? `${isSea ? 'Dalgalar şırıl şırıl sallandı.' : 'Bulutlar yavaş yavaş süzüldü.'} Hiç ses yok, sadece yumuşacık bir ninni var.`
-          : `${isSea ? 'Büyük ama çok nazik bir balina uzaktan sakin bir şarkı söyledi. Dalgalar beşik gibi hafifçe sallanıyordu.' : 'Gökyüzündeki pamuk bulutlar en yumuşak yastıklara dönüştü. Rüzgar hafif bir ninni eşliğinde onları beşik gibi sallıyordu.'}`,
-        resimEmojisi: isSea ? '🐋' : '🕊️',
-        sahneNotu: isSea ? 'Beşik gibi sallanan sakin dalgalar' : 'Gökyüzünde süzülen pamuk yastıklar',
-      },
-      {
-        sayfaNo: 4,
-        baslik: 'Derin Bir Nefes',
-        metin: isYoung
-          ? `${name} derin bir nefes aldı. Yavaşça verdi. Gözleri ağırlaştı, esnemeye başladı.`
-          : `${name} burnundan derin ve sakin bir nefes aldı, sonra usulca bıraktı. ${isSea ? 'Su baloncukları gibi' : 'Tüy gibi'} tüm düşünceler yukarı süzülüp kayboldu. Omuzları tamamen gevşedi.`,
-        resimEmojisi: isSea ? '🫧' : '🌙',
-        sahneNotu: 'Derin nefes ve gevşeyen omuzlar',
-      },
-      {
-        sayfaNo: 5,
-        baslik: 'Mışıl Mışıl Uyku',
-        metin: `Şimdi ${name} sıcak yatağında, güvende ve mutlu. ${isSea ? 'Sakin dalgalar' : 'Pamuk bulutlar'} sabaha kadar onu sarıp koruyacak. İyi geceler ${name}, mışıl mışıl uyu.`,
-        resimEmojisi: '😴',
-        sahneNotu: 'Sıcacık yatakta huzurlu uyku',
-      },
-    ];
-  }
+  const sayfalar: StoryPage[] = [
+    {
+      sayfaNo: 1,
+      baslik: 'Sayfa 1',
+      metin: isYoung ? shortenForYoung(openingRaw) : openingRaw,
+      resimEmojisi: place.emoji,
+      sahneNotu: place.scene,
+    },
+    {
+      sayfaNo: 2,
+      baslik: 'Sayfa 2',
+      metin: isYoung ? shortenForYoung(reflectionRaw) : reflectionRaw,
+      resimEmojisi: companion.emoji,
+      sahneNotu: `${name} ve ${companion.name}`,
+    },
+    {
+      sayfaNo: 3,
+      baslik: 'Sayfa 3',
+      metin: isYoung ? shortenForYoung(middleRaw) : middleRaw,
+      resimEmojisi: theme.ambientEmojis[2] || '✨',
+      sahneNotu: `${place.name} içinde sakin yolculuk`,
+    },
+    {
+      sayfaNo: 4,
+      baslik: 'Sayfa 4',
+      metin: isYoung ? shortenForYoung(breathingRaw) : breathingRaw,
+      resimEmojisi: '🌙',
+      sahneNotu: 'Derin nefes ve gevşeyen omuzlar',
+    },
+    {
+      sayfaNo: 5,
+      baslik: 'Sayfa 5',
+      metin: isYoung ? shortenForYoung(endingRaw) : endingRaw,
+      resimEmojisi: '😴',
+      sahneNotu: 'Sıcacık yatakta huzurlu uyku',
+    },
+  ];
 
   return {
     id: createStoryId(),
     baslik,
-    altBaslik,
+    altBaslik: `${name} için ${theme.label.toLocaleLowerCase('tr-TR')} temalı ${age} yaş uyku masalı`,
     tema: input.tema,
     cocukAdi: name,
     yas: age,
@@ -345,7 +315,7 @@ function buildPersonalizedDemoStory(input: StoryInput): Story {
 /**
  * 1) Önce Vercel serverless endpoint (/api/generate-story) denenir.
  * 2) Ayarlarda veya VITE_GEMINI_API_KEY içinde anahtar varsa doğrudan Gemini API çağrılır.
- * 3) Anahtar yoksa ya da bağlantı sağlanamazsa yaşa özel kişiselleştirilmiş demo masalı üretilir.
+ * 3) Anahtar yoksa ya da bağlantı sağlanamazsa zengin çeşitlilikli yerleşik masal motoru çalışır.
  */
 export async function generateBedtimeStory(
   input: StoryInput,
@@ -381,7 +351,7 @@ export async function generateBedtimeStory(
       }
     }
   } catch {
-    // Yerel geliştirme ortamında /api route çalışmayabilir; sessizce devam et.
+    // Yerel geliştirme veya APK içinde /api route çalışmayabilir; sessizce devam et.
   }
 
   // 2) İstemci tarafı Gemini API anahtarı (Ayarlar paneli veya .env)
@@ -394,8 +364,8 @@ export async function generateBedtimeStory(
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.78,
-            topP: 0.9,
+            temperature: 0.95,
+            topP: 0.95,
             maxOutputTokens: 2048,
             responseMimeType: 'application/json',
           },
@@ -443,8 +413,8 @@ export async function generateBedtimeStory(
     }
   }
 
-  // 3) Akıllı Yerleşik Demo Modu (hiç anahtar gerekmeden hemen çalışır!)
-  await new Promise((resolve) => setTimeout(resolve, 650));
+  // 3) Zengin Çeşitlilikli Yerleşik Masal Motoru
+  await new Promise((resolve) => setTimeout(resolve, 450));
   return {
     story: buildPersonalizedDemoStory(input),
   };

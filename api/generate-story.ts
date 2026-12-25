@@ -39,8 +39,8 @@ export default async function handler(req: any, res: any) {
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.78,
-          topP: 0.9,
+          temperature: 0.95,
+          topP: 0.95,
           maxOutputTokens: 2048,
           responseMimeType: 'application/json',
         },

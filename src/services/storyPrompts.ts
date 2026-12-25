@@ -26,15 +26,28 @@ export function getAgeGuidelines(yas: number): string {
   ].join('\n');
 }
 
+const CREATIVE_SEEDS = [
+  'Yumuşak bir fener ışığı ve neşeli ama sakin bir yan karakter olsun.',
+  'Gecenin rengini kadife moru ve sıcak altın sarısı gibi betimle.',
+  'Masalda minik bir müzik sesi (rüzgar çanı, ninni veya dalga fısıltısı) yer alsın.',
+  'Çocuğun günün olayına gönderme yapan küçük, sembolik bir hediye/hatıra bulunsun.',
+  'Yolculuk tamamen huzurlu, yavaş tempolu ve hayal gücü yüksek olsun.',
+  'Hayvan veya doğa dostları birbirine fısıldayarak iyi geceler dilesin.',
+];
+
 export function buildStoryPrompt(input: StoryInput): string {
   const theme = THEME_MAP[input.tema];
+  const randomSeed = CREATIVE_SEEDS[Math.floor(Math.random() * CREATIVE_SEEDS.length)];
+  const uniqueCode = `${Date.now().toString(36)}-${Math.floor(Math.random() * 9999)}`;
+
   return `Sen çocuk gelişimi konusunda uzman, sevgi dolu bir Türkçe uyku masalı yazarısın.
-Aşağıdaki bilgilere göre tamamen özgün, sakinleştirici ve uykuya geçişi kolaylaştıran 5 sayfalık bir masal yaz:
+Aşağıdaki bilgilere göre ÖNCEKİLERDEN TAMAMEN FARKLI, özgün, sakinleştirici ve uykuya geçişi kolaylaştıran 5 sayfalık bir masal yaz:
 
 - Çocuğun Adı: ${input.cocukAdi}
 - Yaşı: ${input.yas}
 - Günün Olayı: ${input.gununOlayi}
 - Tema: ${theme.label} (${theme.shortDesc})
+- Özgünlük Notu: ${randomSeed} (Çeşitlilik kodu: ${uniqueCode})
 
 Yaş Grubuna Özel Yazım Kuralları:
 ${getAgeGuidelines(input.yas)}
