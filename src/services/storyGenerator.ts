@@ -4,7 +4,7 @@ import { THEME_MAP } from '../data/themes';
 import { buildStoryPrompt, parseAndValidateStoryJson } from './storyPrompts';
 
 const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
 
 const API_BASE_URL = Capacitor.isNativePlatform()
   ? 'https://uyku-masali.vercel.app'

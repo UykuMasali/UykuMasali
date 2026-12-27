@@ -2,7 +2,7 @@
 // ../src import'ları ESM ortamında FUNCTION_INVOCATION_FAILED hatasına yol açtığı için
 // prompt ve JSON doğrulama bu dosya içine alındı.
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
 const THEME_LABELS: Record<string, { label: string; shortDesc: string }> = {
   uzay: { label: 'Uzay', shortDesc: 'Yıldızlar ve uyuyan gezegenler' },
