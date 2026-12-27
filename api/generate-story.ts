@@ -2,7 +2,8 @@
 // ../src import'ları ESM ortamında FUNCTION_INVOCATION_FAILED hatasına yol açtığı için
 // prompt ve JSON doğrulama bu dosya içine alındı.
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+// En hızlı ve canlıda doğrulanan model ilk sırada
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
 
 const THEME_LABELS: Record<string, { label: string; shortDesc: string }> = {
   uzay: { label: 'Uzay', shortDesc: 'Yıldızlar ve uyuyan gezegenler' },
@@ -196,9 +197,12 @@ export default async function handler(req: any, res: any) {
     for (const model of GEMINI_MODELS) {
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 14000);
         const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
@@ -208,7 +212,7 @@ export default async function handler(req: any, res: any) {
               responseMimeType: 'application/json',
             },
           }),
-        });
+        }).finally(() => clearTimeout(timeoutId));
 
         if (!geminiRes.ok) {
           const errText = await geminiRes.text();

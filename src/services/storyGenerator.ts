@@ -483,11 +483,14 @@ export async function generateBedtimeStory(
   // 1) Sunucu tarafı Vercel API (üretimde ve APK'da API anahtarını sunucuda gizli tutar)
   let serverError = '';
   try {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 22000);
     const serverRes = await fetch(`${API_BASE_URL}/api/generate-story`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify(input),
-    });
+    }).finally(() => window.clearTimeout(timeoutId));
 
     if (serverRes.ok) {
       const data = await serverRes.json();
