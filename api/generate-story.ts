@@ -1,29 +1,171 @@
-// Vercel Serverless Function — Gemini API anahtarını sunucuda güvenle saklar.
-import { buildStoryPrompt, parseAndValidateStoryJson } from '../src/services/storyPrompts';
-import type { StoryInput } from '../src/types/story';
+// Tamamen bağımsız (self-contained) Vercel Serverless Function.
+// ../src import'ları ESM ortamında FUNCTION_INVOCATION_FAILED hatasına yol açtığı için
+// prompt ve JSON doğrulama bu dosya içine alındı.
 
-const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+const THEME_LABELS: Record<string, { label: string; shortDesc: string }> = {
+  uzay: { label: 'Uzay', shortDesc: 'Yıldızlar ve uyuyan gezegenler' },
+  orman: { label: 'Büyülü Orman', shortDesc: 'Ateşböcekleri ve fısıldayan ağaçlar' },
+  deniz: { label: 'Deniz Altı', shortDesc: 'İnci mercanlar ve sakin dalgalar' },
+  bulut: { label: 'Bulut Krallığı', shortDesc: 'Pamuk yastıklar ve ay ışığı' },
+};
+
+const CREATIVE_SEEDS = [
+  'Yumuşak bir fener ışığı ve neşeli ama sakin bir yan karakter olsun.',
+  'Gecenin rengini kadife moru ve sıcak altın sarısı gibi betimle.',
+  'Masalda minik bir müzik sesi (rüzgar çanı, ninni veya dalga fısıltısı) yer alsın.',
+  'Çocuğun günün olayına gönderme yapan küçük, sembolik bir hediye veya hatıra bulunsun.',
+  'Yolculuk tamamen huzurlu, yavaş tempolu ve hayal gücü yüksek olsun.',
+  'Hayvan veya doğa dostları birbirine fısıldayarak iyi geceler dilesin.',
+  'Hikayede çocuğun yaşadığı olayı hatırlatan küçük, sevimli bir benzetme kullan.',
+  'Ilık bir rüzgar veya yıldız yağmuru eşliğinde sakinleşen bir sahne kur.',
+];
+
+function getAgeGuidelines(yas: number): string {
+  if (yas <= 4) {
+    return [
+      'Hedef yaş: 3-4 yaş (okul öncesi).',
+      'Her sayfada sadece 2-3 çok kısa, basit, ritmik ve somut cümle kur.',
+      'Yumuşak tekrarlar kullan (örneğin "pırıl pırıl", "mışıl mışıl", "yavaş yavaş").',
+      'Soyut metaforlardan ve karmaşık kelimelerden kaçın; ses ve duygu imgeleri sıcak olsun.',
+    ].join('\n');
+  }
+  if (yas <= 6) {
+    return [
+      'Hedef yaş: 5-6 yaş (anaokulu).',
+      'Her sayfada 3-4 akıcı, sıcak ve hayal gücünü okşayan cümle kur.',
+      'Günün olayını nazikçe, yargılamadan, küçük bir farkındalık ve sevgiyle masala yedir.',
+      'Tempo baştan sona giderek yavaşlasın.',
+    ].join('\n');
+  }
+  return [
+    'Hedef yaş: 7-8 yaş (ilkokul başlangıcı).',
+    'Her sayfada 4-5 zengin ama yumuşak tempolu, betimleyici ve empatik cümle kur.',
+    'Çocuğun yaşadığı duyguyu (cesaret, paylaşma, merak vb.) şiirsel ama anlaşılır bir dille onurlandır.',
+    '4. sayfadan itibaren uyku ritüeli hissi artsın, 5. sayfa huzurlu bir uykuya geçiş olsun.',
+  ].join('\n');
+}
+
+function buildStoryPrompt(input: {
+  cocukAdi: string;
+  yas: number;
+  gununOlayi: string;
+  tema: string;
+}): string {
+  const theme = THEME_LABELS[input.tema] || THEME_LABELS.uzay;
+  const randomSeed = CREATIVE_SEEDS[Math.floor(Math.random() * CREATIVE_SEEDS.length)];
+  const uniqueCode = `${Date.now().toString(36)}-${Math.floor(Math.random() * 99999)}`;
+
+  return `Sen çocuk gelişimi konusunda uzman, sevgi dolu bir Türkçe uyku masalı yazarısın.
+Aşağıdaki bilgilere göre ÖNCEKİLERDEN TAMAMEN FARKLI, özgün, sakinleştirici ve uykuya geçişi kolaylaştıran 5 sayfalık bir masal yaz:
+
+- Çocuğun Adı: ${input.cocukAdi}
+- Yaşı: ${input.yas}
+- Günün Olayı: ${input.gununOlayi}
+- Tema: ${theme.label} (${theme.shortDesc})
+- Özgünlük Notu: ${randomSeed} (Çeşitlilik kodu: ${uniqueCode})
+
+ÖNEMLİ: Masalın ana kurgusu mutlaka doğrudan "${input.gununOlayi}" durumuna ve ${input.cocukAdi} (${input.yas} yaş) bilgisine özel olarak yazılmalıdır. Klişe veya kalıp cümleler kullanma; bu olaya özgü benzersiz bir hikaye kur.
+
+Yaş Grubuna Özel Yazım Kuralları:
+${getAgeGuidelines(input.yas)}
+
+Güvenlik ve Uyku Kuralları:
+1. Kesinlikle korku, şiddet, karanlık tehdit, canavar, kaybolma paniği veya yüksek tempolu gerilim OLMASIN.
+2. Günün olayını eleştirmeden, çocuğun kendini güvende, anlaşılmış ve gururlu hissedeceği şekilde dönüştür.
+3. 5. (son) sayfa mutlaka yavaş nefes alma, esneme, yumuşak yatak/yıldız ışığı ve huzurlu bir uyku sahnesiyle bitsin.
+4. Dil: Akıcı, sıcak, doğal Türkçe.
+5. Çıktıyı SADECE aşağıdaki JSON formatında ver, başka hiçbir açıklama ekleme:
+
+{
+  "baslik": "Masalın sıcak ve masalsı başlığı",
+  "altBaslik": "Kısa tek cümlelik uyku notu",
+  "sayfalar": [
+    {
+      "sayfaNo": 1,
+      "baslik": "Sayfa 1",
+      "metin": "Sayfa metni...",
+      "resimEmojisi": "Tek uygun emoji",
+      "sahneNotu": "Bu sayfanın 3-5 kelimelik huzurlu görsel betimlemesi"
+    }
+  ]
+}
+
+"sayfalar" dizisi tam olarak 5 öğe içermelidir (sayfaNo: 1..5).`;
+}
+
+function parseAndValidateStoryJson(rawText: string) {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned);
+
+  if (!parsed || typeof parsed.baslik !== 'string' || !Array.isArray(parsed.sayfalar)) {
+    throw new Error('Geçersiz masal JSON yapısı döndü.');
+  }
+
+  const pages = parsed.sayfalar.slice(0, 5).map((p: any, index: number) => ({
+    sayfaNo: index + 1,
+    baslik: typeof p?.baslik === 'string' && p.baslik.trim() ? p.baslik.trim() : `Sayfa ${index + 1}`,
+    metin: typeof p?.metin === 'string' ? p.metin.trim() : '',
+    resimEmojisi:
+      typeof p?.resimEmojisi === 'string' && p.resimEmojisi.trim() ? p.resimEmojisi.trim() : '🌙',
+    sahneNotu:
+      typeof p?.sahneNotu === 'string' && p.sahneNotu.trim()
+        ? p.sahneNotu.trim()
+        : 'Gece ışığı ve huzurlu yıldızlar',
+  }));
+
+  if (pages.length === 0 || pages.some((p: any) => !p.metin)) {
+    throw new Error('Masal sayfaları eksik oluşturuldu.');
+  }
+
+  return {
+    baslik: parsed.baslik.trim(),
+    altBaslik:
+      typeof parsed.altBaslik === 'string' && parsed.altBaslik.trim()
+        ? parsed.altBaslik.trim()
+        : 'Tatlı rüyalara uzanan sakin bir yolculuk',
+    sayfalar: pages,
+  };
+}
+
+function setCors(res: any) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
 
 export default async function handler(req: any, res: any) {
+  setCors(res);
+
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'POST, OPTIONS');
     return res.status(405).json({ error: 'Sadece POST istekleri desteklenir.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(503).json({
-      error: 'GEMINI_API_KEY tanımlı değil. Demo modu kullanılabilir.',
+      error: 'GEMINI_API_KEY Vercel Environment Variables içinde tanımlı değil.',
     });
   }
 
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    const input: StoryInput = {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const input = {
       cocukAdi: String(body?.cocukAdi || '').trim().slice(0, 40),
       yas: Math.min(8, Math.max(3, Number(body?.yas) || 5)),
-      gununOlayi: String(body?.gununOlayi || '').trim().slice(0, 240),
+      gununOlayi: String(body?.gununOlayi || '').trim().slice(0, 260),
       tema: ['uzay', 'orman', 'deniz', 'bulut'].includes(body?.tema) ? body.tema : 'uzay',
     };
 
@@ -32,40 +174,48 @@ export default async function handler(req: any, res: any) {
     }
 
     const prompt = buildStoryPrompt(input);
+    let lastError = 'Gemini API yanıt vermedi.';
 
-    const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.95,
-          topP: 0.95,
-          maxOutputTokens: 2048,
-          responseMimeType: 'application/json',
-        },
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        ],
-      }),
-    });
+    for (const model of GEMINI_MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.95,
+            topP: 0.95,
+            maxOutputTokens: 2048,
+            responseMimeType: 'application/json',
+          },
+          safetySettings: [
+            { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+            { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
+            { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+            { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+          ],
+        }),
+      });
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      return res.status(502).json({ error: `Gemini API hatası: ${errText.slice(0, 200)}` });
+      if (!geminiRes.ok) {
+        const errText = await geminiRes.text();
+        lastError = `${model} (${geminiRes.status}): ${errText.slice(0, 180)}`;
+        continue;
+      }
+
+      const data = await geminiRes.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        lastError = `${model}: Boş yanıt döndü.`;
+        continue;
+      }
+
+      const story = parseAndValidateStoryJson(rawText);
+      return res.status(200).json({ story, model });
     }
 
-    const data = await geminiRes.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      return res.status(502).json({ error: 'Gemini boş yanıt döndürdü.' });
-    }
-
-    const story = parseAndValidateStoryJson(rawText);
-    return res.status(200).json({ story });
+    return res.status(502).json({ error: lastError });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Beklenmeyen sunucu hatası.' });
   }

@@ -1,9 +1,14 @@
+import { Capacitor } from '@capacitor/core';
 import { Story, StoryInput, StoryPage, StoryThemeId } from '../types/story';
 import { THEME_MAP } from '../data/themes';
 import { buildStoryPrompt, parseAndValidateStoryJson } from './storyPrompts';
 
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+
+const API_BASE_URL = Capacitor.isNativePlatform()
+  ? 'https://uyku-masali.vercel.app'
+  : '';
 
 const LAST_TITLE_KEY = 'yildizmasal_last_titles_v1';
 
@@ -323,9 +328,10 @@ export async function generateBedtimeStory(
 ): Promise<{ story: Story; warning?: string }> {
   const prompt = buildStoryPrompt(input);
 
-  // 1) Sunucu tarafı Vercel API (üretimde API anahtarını gizli tutar)
+  // 1) Sunucu tarafı Vercel API (üretimde ve APK'da API anahtarını sunucuda gizli tutar)
+  let serverError = '';
   try {
-    const serverRes = await fetch('/api/generate-story', {
+    const serverRes = await fetch(`${API_BASE_URL}/api/generate-story`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -349,9 +355,13 @@ export async function generateBedtimeStory(
           },
         };
       }
+      serverError = 'Sunucu eksik masal yanıtı döndürdü.';
+    } else {
+      const errJson = await serverRes.json().catch(() => null);
+      serverError = errJson?.error || `Sunucu hatası (${serverRes.status})`;
     }
-  } catch {
-    // Yerel geliştirme veya APK içinde /api route çalışmayabilir; sessizce devam et.
+  } catch (err) {
+    serverError = err instanceof Error ? err.message : 'Sunucuya bağlanılamadı.';
   }
 
   // 2) İstemci tarafı Gemini API anahtarı (Ayarlar paneli veya .env)
@@ -413,9 +423,12 @@ export async function generateBedtimeStory(
     }
   }
 
-  // 3) Zengin Çeşitlilikli Yerleşik Masal Motoru
+  // 3) Zengin Çeşitlilikli Yerleşik Masal Motoru (Gemini API başarısızsa net uyarı göster)
   await new Promise((resolve) => setTimeout(resolve, 450));
   return {
     story: buildPersonalizedDemoStory(input),
+    warning: serverError
+      ? `Yapay zeka servisi yerine yerleşik masal motoru kullanıldı: ${serverError}`
+      : 'Yapay zeka bağlantısı için Ayarlar veya Vercel ortam değişkenlerinde GEMINI_API_KEY tanımlı olmalıdır.',
   };
 }
