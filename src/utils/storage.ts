@@ -7,7 +7,7 @@ const PRO_KEY = 'yildizmasal_is_pro_v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   apiKey: '',
-  speechRate: 0.85,
+  speechRate: 0.92,
   autoAdvance: true,
   nightLight: false,
   fontSize: 'large',

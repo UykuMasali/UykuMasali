@@ -15,26 +15,49 @@ interface UseSpeechOptions {
 const WEB_FEMALE_HINT = /yelda|emel|filiz|ayla|zeynep|defne|seda|helin|google\s*türkçe|female|woman|kadın/i;
 const WEB_MALE_HINT = /ahmet|tolga|kerem|murat|burak|mehmet|cem|can|male|man|erkek/i;
 
+const TR_NUMBER_WORDS: Record<string, string> = {
+  '0': 'sıfır',
+  '1': 'bir',
+  '2': 'iki',
+  '3': 'üç',
+  '4': 'dört',
+  '5': 'beş',
+  '6': 'altı',
+  '7': 'yedi',
+  '8': 'sekiz',
+  '9': 'dokuz',
+  '10': 'on',
+};
+
 /**
- * Türkçe TTS motorlarının daha doğal, akıcı ve doğru telaffuz etmesi için metni temizler.
- * - Kıvrık kesme işaretlerini (’) düz kesme işaretine (') çevirir (ör. "Ela’nın" duraksamasını çözer)
- * - Tırnak, üç nokta, emoji ve gereksiz sembolleri yumuşak nefes aralıklarına dönüştürür
+ * Türkçe TTS motorlarının daha net, anlaşılır ve doğru telaffuz etmesi için metni temizler.
+ * - Unicode NFC normalizasyonu yapar (ç, ğ, ı, İ, ö, ş, ü harflerinin bölünmesini önler)
+ * - Kıvrık kesme işaretlerini düzleştirir (ör. "Ela’nın" duraksamasını çözer)
+ * - Tek haneli sayıları Türkçe okunuşuna çevirir
+ * - Noktalama ve boşlukları doğal nefes duraklamalarına göre düzenler
  */
 function preprocessTextForTurkishTts(raw: string): string {
   return raw
-    // Emojileri kaldır (ses motorunun emoji adı okumasını önler)
+    .normalize('NFC')
+    // Emojileri ve markdown/özel işaretleri kaldır
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/[*_#`~[\]()]/g, '')
     // Kıvrık kesme/tırnak işaretlerini düzleştir
-    .replace(/[’‘`]/g, "'")
+    .replace(/[’‘]/g, "'")
     .replace(/[“”"]/g, '')
-    // Kesme işaretinden sonra yanlış boşluk varsa düzelt
+    // Kesme işareti etrafındaki hatalı boşlukları kaldır
     .replace(/\s*'\s*/g, "'")
+    // Tek başına duran sayıları (0-10) Türkçe okunuşuna çevir
+    .replace(/\b(10|[0-9])\b/g, (match) => TR_NUMBER_WORDS[match] || match)
     // Üç nokta ve ayraçları doğal nefes duraklamasına çevir
     .replace(/\.{2,}/g, ', ')
     .replace(/[—–·•]/g, ', ')
     .replace(/;/g, ',')
-    // Türkçe uyku sözcüklerinin akıcı okunuşu için tekrarlı noktalama temizliği
-    .replace(/\s*,\s*,\s*/g, ', ')
+    // Noktalama öncesi/sonrası boşlukları TDK'ya uygun düzelt
+    .replace(/\s+([,.!?:])/g, '$1')
+    .replace(/([,.!?:])(?=[^\s0-9'])/g, '$1 ')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/\.\s*\.+/g, '. ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -167,8 +190,8 @@ export function useSpeechSynthesis() {
     (rawText: string, options: UseSpeechOptions = {}) => {
       const text = preprocessTextForTurkishTts(rawText);
       const gender: NarratorGender = options.gender ?? 'female';
-      // Daha doğal Türkçe hece telaffuzu için minimum 0.85 civarı yumuşak hız
-      const baseRate = Math.max(0.8, options.rate ?? 0.9);
+      // Daha net ve tane tane Türkçe telaffuz için ideal hız aralığı
+      const baseRate = Math.max(0.86, Math.min(1.05, options.rate ?? 0.92));
       const sessionId = ++sessionIdRef.current;
 
       // 1) Android / iOS APK: Yerel (native) Text-to-Speech motoru

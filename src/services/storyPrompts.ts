@@ -56,7 +56,12 @@ Güvenlik ve Uyku Kuralları:
 1. Kesinlikle korku, şiddet, karanlık tehdit, canavar, kaybolma paniği veya yüksek tempolu gerilim OLMASIN.
 2. Günün olayını eleştirmeden, çocuğun kendini güvende, anlaşılmış ve gururlu hissedeceği şekilde dönüştür.
 3. 5. (son) sayfa mutlaka yavaş nefes alma, esneme, yumuşak yatak/yıldız ışığı ve huzurlu bir uyku sahnesiyle bitsin.
-4. Dil: Akıcı, sıcak, doğal Türkçe.
+4. Dil ve Türkçe Gramer Kuralları (ÇOK ÖNEMLİ):
+   - Sadece kusursuz, akıcı, doğal ve TDK kurallarına uygun TÜRKÇE kullan. Kesinlikle İngilizce veya yabancı kelime karıştırma.
+   - Özel isimlere gelen eklerde ünlü uyumuna ve ünsüz yumuşamasına dikkat et (ör. "Ela'nın", "Mert'in", "Defne'yle", "Yusuf'un").
+   - Sesli okumaya uygun noktalama kullan: cümleler çok uzun olmasın, nefes alınacak yerlerde virgül ve nokta koy.
+   - Sayıları yazıyla yaz (ör. "5 yaşındaki" yerine "beş yaşındaki", "3 kez" yerine "üç kez").
+   - Metin içinde emoji, parantez veya yıldız (*) gibi işaretler kullanma.
 5. Çıktıyı SADECE aşağıdaki JSON formatında ver, başka hiçbir açıklama ekleme:
 
 {
