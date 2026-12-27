@@ -1,5 +1,5 @@
-const CACHE_NAME = 'yildizmasal-v1';
-const ASSETS_TO_CACHE = ['/', '/index.html', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'yildizmasal-v2';
+const ASSETS_TO_CACHE = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -17,22 +17,20 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Ağ öncelikli (Network-First): kullanıcılar her zaman en güncel sürümü görsün
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

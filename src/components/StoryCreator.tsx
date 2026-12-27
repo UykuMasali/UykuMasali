@@ -180,7 +180,7 @@ export const StoryCreator: React.FC<StoryCreatorProps> = ({
                 3
               </span>
               <Palette className="h-4 w-4" />
-              <span>Masal Teması</span>
+              <span>Masal Teması ({STORY_THEMES.length} seçenek)</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

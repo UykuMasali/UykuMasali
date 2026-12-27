@@ -5,23 +5,23 @@ export function getAgeGuidelines(yas: number): string {
   if (yas <= 4) {
     return [
       'Hedef yaş: 3-4 yaş (okul öncesi).',
-      'Her sayfada sadece 2-3 çok kısa, basit, ritmik ve somut cümle kur.',
+      'Her sayfada 3-4 sıcak, kısa, ritmik ve somut cümle kur (olayı tek cümlede geçiştirme!).',
       'Yumuşak tekrarlar kullan (örneğin "pırıl pırıl", "mışıl mışıl", "yavaş yavaş").',
-      'Soyut metaforlardan ve karmaşık kelimelerden kaçın; ses ve duygu imgeleri sıcak olsun.',
+      'Soyut metaforlardan kaçın; günün olayını sevimli bir benzetme ve sıcak duygularla anlat.',
     ].join('\n');
   }
   if (yas <= 6) {
     return [
       'Hedef yaş: 5-6 yaş (anaokulu).',
-      'Her sayfada 3-4 akıcı, sıcak ve hayal gücünü okşayan cümle kur.',
-      'Günün olayını nazikçe, yargılamadan, küçük bir farkındalık ve sevgiyle masala yedir.',
-      'Tempo baştan sona giderek yavaşlasın.',
+      'Her sayfada 4-6 akıcı, betimleyici ve hayal gücünü besleyen cümle kur.',
+      'Günün olayını yüzeysel geçme: çocuğun ne hissettiğini, neyi başardığını veya neyi merak ettiğini tema dünyası içindeki olaylarla adım adım işle.',
+      'Diyaloglar sıcak, samimi ve gerçekçi olsun; tempo 4. sayfadan itibaren yavaşlasın.',
     ].join('\n');
   }
   return [
     'Hedef yaş: 7-8 yaş (ilkokul başlangıcı).',
-    'Her sayfada 4-5 zengin ama yumuşak tempolu, betimleyici ve empatik cümle kur.',
-    'Çocuğun yaşadığı duyguyu (cesaret, paylaşma, merak vb.) şiirsel ama anlaşılır bir dille onurlandır.',
+    'Her sayfada 5-7 zengin, edebi ama akıcı, duygusal derinliği olan cümle kur.',
+    'Çocuğun yaşadığı durumu (cesaret, paylaşma, hayal kırıklığı, yeni bir deneyim, gurur vb.) tema dünyasının içine örgülü gerçek bir hikaye akışıyla (giriş, karşılaşma, dönüm noktası, kabullenme, uyku) anlat.',
     '4. sayfadan itibaren uyku ritüeli hissi artsın, 5. sayfa huzurlu bir uykuya geçiş olsun.',
   ].join('\n');
 }

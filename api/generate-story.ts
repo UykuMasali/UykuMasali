@@ -30,23 +30,23 @@ function getAgeGuidelines(yas: number): string {
   if (yas <= 4) {
     return [
       'Hedef yaş: 3-4 yaş (okul öncesi).',
-      'Her sayfada sadece 2-3 çok kısa, basit, ritmik ve somut cümle kur.',
+      'Her sayfada 3-4 sıcak, kısa, ritmik ve somut cümle kur (olayı tek cümlede geçiştirme!).',
       'Yumuşak tekrarlar kullan (örneğin "pırıl pırıl", "mışıl mışıl", "yavaş yavaş").',
-      'Soyut metaforlardan ve karmaşık kelimelerden kaçın; ses ve duygu imgeleri sıcak olsun.',
+      'Soyut metaforlardan kaçın; günün olayını sevimli bir benzetme ve sıcak duygularla anlat.',
     ].join('\n');
   }
   if (yas <= 6) {
     return [
       'Hedef yaş: 5-6 yaş (anaokulu).',
-      'Her sayfada 3-4 akıcı, sıcak ve hayal gücünü okşayan cümle kur.',
-      'Günün olayını nazikçe, yargılamadan, küçük bir farkındalık ve sevgiyle masala yedir.',
-      'Tempo baştan sona giderek yavaşlasın.',
+      'Her sayfada 4-6 akıcı, betimleyici ve hayal gücünü besleyen cümle kur.',
+      'Günün olayını yüzeysel geçme: çocuğun ne hissettiğini, neyi başardığını veya neyi merak ettiğini tema dünyası içindeki olaylarla adım adım işle.',
+      'Diyaloglar sıcak, samimi ve gerçekçi olsun; tempo 4. sayfadan itibaren yavaşlasın.',
     ].join('\n');
   }
   return [
     'Hedef yaş: 7-8 yaş (ilkokul başlangıcı).',
-    'Her sayfada 4-5 zengin ama yumuşak tempolu, betimleyici ve empatik cümle kur.',
-    'Çocuğun yaşadığı duyguyu (cesaret, paylaşma, merak vb.) şiirsel ama anlaşılır bir dille onurlandır.',
+    'Her sayfada 5-7 zengin, edebi ama akıcı, duygusal derinliği olan cümle kur.',
+    'Çocuğun yaşadığı durumu (cesaret, paylaşma, hayal kırıklığı, yeni bir deneyim, gurur vb.) tema dünyasının içine örgülü gerçek bir hikaye akışıyla (giriş, karşılaşma, dönüm noktası, kabullenme, uyku) anlat.',
     '4. sayfadan itibaren uyku ritüeli hissi artsın, 5. sayfa huzurlu bir uykuya geçiş olsun.',
   ].join('\n');
 }
@@ -61,8 +61,8 @@ function buildStoryPrompt(input: {
   const randomSeed = CREATIVE_SEEDS[Math.floor(Math.random() * CREATIVE_SEEDS.length)];
   const uniqueCode = `${Date.now().toString(36)}-${Math.floor(Math.random() * 99999)}`;
 
-  return `Sen çocuk gelişimi konusunda uzman, sevgi dolu bir Türkçe uyku masalı yazarısın.
-Aşağıdaki bilgilere göre ÖNCEKİLERDEN TAMAMEN FARKLI, özgün, sakinleştirici ve uykuya geçişi kolaylaştıran 5 sayfalık bir masal yaz:
+  return `Sen çocuk gelişimi konusunda uzman, sevgi dolu ve usta bir Türkçe uyku masalı yazarısın.
+Aşağıdaki bilgilere göre ÖNCEKİLERDEN TAMAMEN FARKLI, doyurucu, duygusal olarak derin ve sakinleştirici 5 sayfalık özgün bir masal yaz:
 
 - Çocuğun Adı: ${input.cocukAdi}
 - Yaşı: ${input.yas}
@@ -70,7 +70,13 @@ Aşağıdaki bilgilere göre ÖNCEKİLERDEN TAMAMEN FARKLI, özgün, sakinleşti
 - Tema: ${theme.label} (${theme.shortDesc})
 - Özgünlük Notu: ${randomSeed} (Çeşitlilik kodu: ${uniqueCode})
 
-ÖNEMLİ: Masalın ana kurgusu mutlaka doğrudan "${input.gununOlayi}" durumuna ve ${input.cocukAdi} (${input.yas} yaş) bilgisine özel olarak yazılmalıdır. Klişe veya kalıp cümleler kullanma; bu olaya özgü benzersiz bir hikaye kur.
+ZORUNLU HİKAYE KURGUSU (Günün olayını asla tek cümleyle geçiştirme!):
+Masalın TAMAMI doğrudan "${input.gununOlayi}" deneyimi etrafında ve ${theme.label} dünyası içinde gelişmelidir:
+- Sayfa 1 (Giriş & Olayın Yankısı): ${input.cocukAdi} bugün yaşadığı "${input.gununOlayi}" olayının duygusunu ve detaylarını taşıyarak ${theme.label} dünyasına adım atar.
+- Sayfa 2 (Temalı Karşılaşma): ${theme.label} dünyasından özgün ve nazik bir karakter/dost ortaya çıkar; o da bu duruma çok benzeyen küçük bir hikaye veya duygu taşır ve ${input.cocukAdi} ile samimi bir diyalog kurar.
+- Sayfa 3 (Gelişme & Dönüm Noktası — Hikayenin Kalbi): ${input.gununOlayi} durumunu tema dünyasındaki somut, sıcak ve hayal gücü yüksek bir sahneyle derinleştir. Çocuk burada kendini güçlü, anlaşılmış, sevilen veya çözüm bulmuş hisseder.
+- Sayfa 4 (Duygunun Yumuşaması & Rahatlama): Bugünkü olayın tüm heyecanı/zorluğu tatlı bir gurura ve huzura dönüşür; tema dünyasında yavaş bir nefes egzersizi ve sakinleşme başlar.
+- Sayfa 5 (Huzurlu Uyku Finali): ${theme.label} dünyasındaki dostlar iyi geceler fısıldar; ${input.cocukAdi} bugünkü anısını kalbinde güzel bir hatıra olarak saklayıp sıcacık yatağında derin ve güvenli bir uykuya dalar.
 
 Yaş Grubuna Özel Yazım Kuralları:
 ${getAgeGuidelines(input.yas)}
@@ -193,7 +199,7 @@ export default async function handler(req: any, res: any) {
             generationConfig: {
               temperature: 0.95,
               topP: 0.95,
-              maxOutputTokens: 2048,
+              maxOutputTokens: 4096,
               responseMimeType: 'application/json',
             },
           }),
