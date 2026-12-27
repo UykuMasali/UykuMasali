@@ -1,4 +1,12 @@
-export type StoryThemeId = 'uzay' | 'orman' | 'deniz' | 'bulut';
+export type StoryThemeId =
+  | 'uzay'
+  | 'orman'
+  | 'deniz'
+  | 'bulut'
+  | 'dinozor'
+  | 'sato'
+  | 'tren'
+  | 'ciftlik';
 
 export interface StoryThemeConfig {
   id: StoryThemeId;

@@ -236,6 +236,158 @@ const THEME_VARIATIONS: Record<StoryThemeId, ThemeVariations> = {
       (n, c) => `Pamuk bulutlar sabaha kadar ${n}’i sarıp ısıtacak. ${c} iyi geceler diledi, mışıl mışıl uyu.`,
     ],
   },
+  dinozor: {
+    titles: [
+      (n) => `${n} ve Uykulu Dinozor`,
+      (n) => `${n}’in Nazik Devler Vadisi`,
+      (n) => `${n} ile Minik Brontozor`,
+      (n) => `${n}’in Yıldızlı Dinozor Kampı`,
+    ],
+    companions: [
+      { name: 'uzun boyunlu nazik dinozor', emoji: '🦕', sound: 'yumuşak yaprak çiğneme sesi' },
+      { name: 'minik yeşil yavru dinozor', emoji: '🦖', sound: 'tatlı ve sakin bir esneme' },
+      { name: 'sıcak kanatlı vadi kuşu', emoji: '🦤', sound: 'ılık bir akşam melodisi' },
+    ],
+    places: [
+      { name: 'ılık eğrelti otlu vadi', emoji: '🌿', scene: 'Ay ışığında dingin dinozor vadisi' },
+      { name: 'sarı yıldızlı göl kenarı', emoji: '🏞️', scene: 'Göl üzerinde parlayan yıldızlar' },
+      { name: 'yumuşak yosunlu dinlenme tepesi', emoji: '🦕', scene: 'Huzurla uyuyan nazik devler' },
+    ],
+    openings: [
+      (n, p) => `Güneş tepelerin ardından inerken ${n} kendini ${p} içinde buldu. Hava ılıktı ve tüm dev dostlar çoktan uykuya hazırlanmıştı.`,
+      (n, p) => `Gece yıldızları belirdiğinde ${p} altın gibi parladı. ${n} yavaşça gülümsedi ve günün yorgunluğunu geride bıraktı.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} kocaman ama şefkatli gözleriyle ${n}’e baktı. Bugün ${ev}; "Bazen devler bile dinlenmek ister, bugün harika bir iş çıkardın," dedi.`,
+      (n, c, ev) => `${n} ile ${c} yan yana oturdu. Bugün ${ev} diye hatırlayınca kalbi sıcacık ve cesur hissetti.`,
+    ],
+    middles: [
+      (c, p, s) => `${p} boyunca ${s} yayıldı. Tüm dinozorlar yumuşacık otların üzerine kıvrılıp esnedi.`,
+      (c, p, s) => `${c} ağır adımlarla ilerlerken ${s} ninni gibi duyuluyordu. Vadide sadece derin bir huzur vardı.`,
+    ],
+    breathings: [
+      (n) => `${n} burnundan derin bir nefes aldı, yavaşça verdi. İçindeki her heyecan sakinleşip yumuşadı.`,
+      (n) => `${n} vadi esintisiyle birlikte üç kez derin nefes aldı. Göz kapakları tatlıca ağırlaştı.`,
+    ],
+    endings: [
+      (n, c) => `Şimdi ${n} sıcacık yatağında. ${c} uzaktan ona iyi geceler fısıldadı. Mışıl mışıl uyu ${n}.`,
+      (n, c) => `Bütün vadi derin uykuda. ${c} ve yıldızlar sabaha kadar ${n}’i koruyacak.`,
+    ],
+  },
+  sato: {
+    titles: [
+      (n) => `${n}’in Yıldızlı Şatosu`,
+      (n) => `${n} ve Fenerli Kule`,
+      (n) => `${n} ile Uyuyan Unicorn`,
+      (n) => `${n}’in Masal Avlusu`,
+    ],
+    companions: [
+      { name: 'gümüş yeleli unicorn', emoji: '🦄', sound: 'ince bir kristal çınlaması' },
+      { name: 'sarı pelerinli küçük baykuş', emoji: '🦉', sound: 'tatlı bir gece şarkısı' },
+      { name: 'ışıklı küçük peri dostu', emoji: '🧚', sound: 'yumuşak bir melodi fısıltısı' },
+    ],
+    places: [
+      { name: 'fenerli yıldız kulesi', emoji: '🏰', scene: 'Sıcak fener ışıklı sakin şato' },
+      { name: 'ay ışıklı gül avlusu', emoji: '🌙', scene: 'Parıldayan sakin şato avlusu' },
+      { name: 'kadife perdeli uyku odası', emoji: '🕯️', scene: 'Huzurlu ve sıcak şato odası' },
+    ],
+    openings: [
+      (n, p) => `Şatonun pencerelerinde sarı fenerler yanarken ${n} kendini ${p} içinde hayal etti. Her şey sakin, ılık ve masal gibiydi.`,
+      (n, p) => `Gece olduğunda ${p} gümüş yıldızlarla süslendi. ${n}’i en huzurlu uyku saati karşıladı.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} zarifçe yanına geldi. Bugün ${ev}; "Senin gibi cesur ve nazik bir kalp şimdi huzurla dinlenmeli," diye fısıldadı.`,
+      (n, c, ev) => `${n} ile ${c} pencereden yıldızlara baktı. Bugün ${ev} ama artık bütün gün güvenle tamamlanmıştı.`,
+    ],
+    middles: [
+      (c, p, s) => `${p} içinde ${s} yankılandı. Şatonun bütün kuleleri ışıklarını kısıp uykuya hazırlandı.`,
+      (c, p, s) => `${c} ile birlikte ${s} dinlediler. Yıldızlar avlunun üzerinde sessizce dans ediyordu.`,
+    ],
+    breathings: [
+      (n) => `${n} derin bir nefes aldı, yavaşça bıraktı. Yumuşacık yastığına başını yasladı.`,
+      (n) => `Fener ışığı sönerken ${n} üç kez sakin nefes aldı ve omuzlarını tamamen gevşetti.`,
+    ],
+    endings: [
+      (n, c) => `Şimdi ${n} sıcacık yatağında, ${c} da kapıda nöbette. İyi geceler ${n}, tatlı rüyalar.`,
+      (n, c) => `Masal şatosu derin bir uykuya daldı. ${n} sabaha kadar huzurla uyuyacak.`,
+    ],
+  },
+  tren: {
+    titles: [
+      (n) => `${n}’in Rüya Treni`,
+      (n) => `${n} ve Altın Vagon`,
+      (n) => `${n} ile Gece Ekspresi`,
+      (n) => `${n}’in Yıldızlı Yolculuğu`,
+    ],
+    companions: [
+      { name: 'güler yüzlü kondüktör ayı', emoji: '🧸', sound: 'yumuşak bir çuf çuf ritmi' },
+      { name: 'sarı şapkalı küçük tilki', emoji: '🦊', sound: 'sakin rayların tıkırtısı' },
+      { name: 'uykulu vagon kedisi', emoji: '🐱', sound: 'huzurlu bir mırlama' },
+    ],
+    places: [
+      { name: 'altın lambalı sıcak vagon', emoji: '🚂', scene: 'Yıldızların altında süzülen rüya treni' },
+      { name: 'uyuyan karlı dağ vadisi', emoji: '🏔️', scene: 'Ay ışığında sakin dağ manzarası' },
+      { name: 'yıldız köprüsü istasyonu', emoji: '🌌', scene: 'Gece göğünde ışıklı istasyon' },
+    ],
+    openings: [
+      (n, p) => `Akşamın en sakin saatinde ${n} kendini ${p} içinde buldu. Tren hiçbir yere acele etmeden yumuşacık raylarda süzülüyordu.`,
+      (n, p) => `Dışarıda yıldızlar akarken ${p} sıcacık bir ışıkla parladı. ${n} pencereden geceyi izleyip gülümsedi.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} biletini kontrol eder gibi göz kırptı. Bugün ${ev}; "Bu yolculukta en güzel yer dinlenme durağıdır," dedi.`,
+      (n, c, ev) => `${n} ile ${c} yan yana oturdu. Bugün ${ev} diye aklından geçince kalbi tüy gibi hafifledi.`,
+    ],
+    middles: [
+      (c, p, s) => `Tren ${p} boyunca ilerlerken ${s} ninni gibi duyuluyordu. Tüm yolcular çoktan esnemeye başlamıştı.`,
+      (c, p, s) => `${c} pencereleri usulca örttü; dışarıdan gelen ${s} herkesi tatlı bir uykuya çağırıyordu.`,
+    ],
+    breathings: [
+      (n) => `${n} trenin sakin ritmine uyarak derin bir nefes aldı ve yavaşça verdi. Göz kapakları ağırlaştı.`,
+      (n) => `${n} yumuşacık koltuğuna yaslandı, üç kez sakin nefes aldı ve tamamen gevşedi.`,
+    ],
+    endings: [
+      (n, c) => `Rüya treni usulca ${n}’in yatağına vardı. ${c} iyi geceler diledi; mışıl mışıl uyu ${n}.`,
+      (n, c) => `Yıldızlı raylar sabaha kadar sessiz kalacak. ${n} sıcacık yorganında tatlı rüyalara daldı.`,
+    ],
+  },
+  ciftlik: {
+    titles: [
+      (n) => `${n} ve Pamuk Koyunlar`,
+      (n) => `${n}’in Sakin Çiftliği`,
+      (n) => `${n} ile Uykulu Kuzu`,
+      (n) => `${n}’in Ay Işıklı Bahçesi`,
+    ],
+    companions: [
+      { name: 'yumuşacık beyaz kuzu', emoji: '🐑', sound: 'tatlı bir melodi ve cırcır böceği sesi' },
+      { name: 'pofuduk çiftlik köpeği', emoji: '🐶', sound: 'sakin bir nefes ve rüzgar hışırtısı' },
+      { name: 'sarı kanatlı küçük civciv', emoji: '🐥', sound: 'yumuşak bir cik cik ninnisi' },
+    ],
+    places: [
+      { name: 'ılık saman kokulu küçük ahır', emoji: '🏡', scene: 'Ay ışığında huzurlu çiftlik' },
+      { name: 'altın başaklı uyku tarlası', emoji: '🌾', scene: 'Rüzgarda sallanan sakin başaklar' },
+      { name: 'yıldızlı bahçe çiti', emoji: '🌙', scene: 'Yıldızların altında uyuyan kuzular' },
+    ],
+    openings: [
+      (n, p) => `Güneş batıp çiftlik sessizleştiğinde ${n} kendini ${p} içinde hayal etti. Hava ılık, gökyüzü yıldızlarla doluydu.`,
+      (n, p) => `Cırcır böcekleri ninniye başladığında ${p} huzurlu bir ışığa büründü. ${n} derin bir rahatlama hissetti.`,
+    ],
+    reflections: [
+      (n, c, ev) => `${c} gelip ${n}’in yanına sokuldu. Bugün ${ev}; "Çok güzel bir gün geçirdin, şimdi mışıl mışıl dinlenme vakti," dedi.`,
+      (n, c, ev) => `${n} ile ${c} yıldızları saydı. Bugün ${ev} ama artık her şey sakin ve güvendeydi.`,
+    ],
+    middles: [
+      (c, p, s) => `${p} boyunca ${s} duyuluyordu. Koyunlar tek tek yumuşacık gözlerini kapatıp uykuya daldı.`,
+      (c, p, s) => `${c} ile oturup ${s} dinlediler. Çiftlikteki her canlı sıcacık yuvasında dinleniyordu.`,
+    ],
+    breathings: [
+      (n) => `${n} temiz akşam havasını derin bir nefesle içine çekti ve yavaşça verdi. Omuzları yumuşadı.`,
+      (n) => `${n} üç tane pamuk koyun sayarak sakin nefes aldı. Gözleri tatlı bir uykuyla kapandı.`,
+    ],
+    endings: [
+      (n, c) => `Şimdi ${n} sıcacık yatağında, ${c} da kendi yuvasında uyudu. İyi geceler ${n}.`,
+      (n, c) => `Bütün çiftlik şimdi derin uykuda. Yıldızlar sabaha kadar ${n}’e tatlı rüyalar getirecek.`,
+    ],
+  },
 };
 
 function shortenForYoung(text: string): string {

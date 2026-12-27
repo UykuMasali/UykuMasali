@@ -2,13 +2,17 @@
 // ../src import'ları ESM ortamında FUNCTION_INVOCATION_FAILED hatasına yol açtığı için
 // prompt ve JSON doğrulama bu dosya içine alındı.
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
 const THEME_LABELS: Record<string, { label: string; shortDesc: string }> = {
   uzay: { label: 'Uzay', shortDesc: 'Yıldızlar ve uyuyan gezegenler' },
   orman: { label: 'Büyülü Orman', shortDesc: 'Ateşböcekleri ve fısıldayan ağaçlar' },
   deniz: { label: 'Deniz Altı', shortDesc: 'İnci mercanlar ve sakin dalgalar' },
   bulut: { label: 'Bulut Krallığı', shortDesc: 'Pamuk yastıklar ve ay ışığı' },
+  dinozor: { label: 'Dinozor Vadisi', shortDesc: 'Nazik devler ve ılık vadiler' },
+  sato: { label: 'Masal Şatosu', shortDesc: 'Fenerli kuleler ve yıldızlı avlular' },
+  tren: { label: 'Rüya Treni', shortDesc: 'Altın vagonlar ve sakin dağlar' },
+  ciftlik: { label: 'Çiftlikte Gece', shortDesc: 'Yumuşak koyunlar ve ılık yıldızlar' },
 };
 
 const CREATIVE_SEEDS = [
@@ -166,7 +170,9 @@ export default async function handler(req: any, res: any) {
       cocukAdi: String(body?.cocukAdi || '').trim().slice(0, 40),
       yas: Math.min(8, Math.max(3, Number(body?.yas) || 5)),
       gununOlayi: String(body?.gununOlayi || '').trim().slice(0, 260),
-      tema: ['uzay', 'orman', 'deniz', 'bulut'].includes(body?.tema) ? body.tema : 'uzay',
+      tema: ['uzay', 'orman', 'deniz', 'bulut', 'dinozor', 'sato', 'tren', 'ciftlik'].includes(body?.tema)
+        ? body.tema
+        : 'uzay',
     };
 
     if (!input.cocukAdi || !input.gununOlayi) {
@@ -174,48 +180,46 @@ export default async function handler(req: any, res: any) {
     }
 
     const prompt = buildStoryPrompt(input);
-    let lastError = 'Gemini API yanıt vermedi.';
+    const errors: string[] = [];
 
     for (const model of GEMINI_MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.95,
-            topP: 0.95,
-            maxOutputTokens: 2048,
-            responseMimeType: 'application/json',
-          },
-          safetySettings: [
-            { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-            { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-            { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-            { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          ],
-        }),
-      });
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.95,
+              topP: 0.95,
+              maxOutputTokens: 2048,
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
 
-      if (!geminiRes.ok) {
-        const errText = await geminiRes.text();
-        lastError = `${model} (${geminiRes.status}): ${errText.slice(0, 180)}`;
-        continue;
+        if (!geminiRes.ok) {
+          const errText = await geminiRes.text();
+          errors.push(`${model} (${geminiRes.status}): ${errText.slice(0, 140)}`);
+          continue;
+        }
+
+        const data = await geminiRes.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          errors.push(`${model}: Boş yanıt`);
+          continue;
+        }
+
+        const story = parseAndValidateStoryJson(rawText);
+        return res.status(200).json({ story, model });
+      } catch (modelErr: any) {
+        errors.push(`${model}: ${modelErr?.message || 'Hata'}`);
       }
-
-      const data = await geminiRes.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        lastError = `${model}: Boş yanıt döndü.`;
-        continue;
-      }
-
-      const story = parseAndValidateStoryJson(rawText);
-      return res.status(200).json({ story, model });
     }
 
-    return res.status(502).json({ error: lastError });
+    return res.status(502).json({ error: errors.join(' | ') });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Beklenmeyen sunucu hatası.' });
   }
