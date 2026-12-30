@@ -111,7 +111,29 @@ Güvenlik ve Uyku Kuralları:
 "sayfalar" dizisi tam olarak 5 öğe içermelidir (sayfaNo: 1..5).`;
 }
 
-function parseAndValidateStoryJson(rawText: string) {
+const THEME_FALLBACK_EMOJIS: Record<string, string[]> = {
+  uzay: ['🌙', '🚀', '🪐', '✨', '😴'],
+  orman: ['🌲', '🦉', '✨', '🍃', '💤'],
+  deniz: ['🌊', '🐋', '🐢', '🫧', '🌙'],
+  bulut: ['☁️', '🌟', '🕊️', '🌈', '😴'],
+  dinozor: ['🦕', '🌿', '💎', '⭐', '😴'],
+  sato: ['🏰', '🦄', '🕯️', '✨', '🌙'],
+  tren: ['🚂', '🏔️', '🌌', '✨', '😴'],
+  ciftlik: ['🐑', '🌾', '🏡', '🌙', '💤'],
+};
+
+function sanitizeEmoji(value: any, tema: string, index: number): string {
+  const fallbacks = THEME_FALLBACK_EMOJIS[tema] || THEME_FALLBACK_EMOJIS.uzay;
+  if (typeof value !== 'string') return fallbacks[index % fallbacks.length];
+  const trimmed = value.trim();
+  // Eğer metin/harf içeriyorsa veya çok uzunsa gerçek bir emojiyle değiştir
+  if (!trimmed || trimmed.length > 6 || /[a-zA-ZçğıİöşüÇĞİÖŞÜ]/.test(trimmed)) {
+    return fallbacks[index % fallbacks.length];
+  }
+  return trimmed;
+}
+
+function parseAndValidateStoryJson(rawText: string, tema = 'uzay') {
   const cleaned = rawText
     .trim()
     .replace(/^```json\s*/i, '')
@@ -129,8 +151,7 @@ function parseAndValidateStoryJson(rawText: string) {
     sayfaNo: index + 1,
     baslik: typeof p?.baslik === 'string' && p.baslik.trim() ? p.baslik.trim() : `Sayfa ${index + 1}`,
     metin: typeof p?.metin === 'string' ? p.metin.trim() : '',
-    resimEmojisi:
-      typeof p?.resimEmojisi === 'string' && p.resimEmojisi.trim() ? p.resimEmojisi.trim() : '🌙',
+    resimEmojisi: sanitizeEmoji(p?.resimEmojisi, tema, index),
     sahneNotu:
       typeof p?.sahneNotu === 'string' && p.sahneNotu.trim()
         ? p.sahneNotu.trim()
@@ -194,43 +215,57 @@ export default async function handler(req: any, res: any) {
     const prompt = buildStoryPrompt(input);
     const errors: string[] = [];
 
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
     for (const model of GEMINI_MODELS) {
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 14000);
-        const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.95,
-              topP: 0.95,
-              maxOutputTokens: 4096,
-              responseMimeType: 'application/json',
-            },
-          }),
-        }).finally(() => clearTimeout(timeoutId));
+      // 503 (geçici yoğunluk) veya 429 durumunda aynı modeli kısa bekleme ile 1 kez daha dene
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 14000);
+          const geminiRes = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.95,
+                topP: 0.95,
+                maxOutputTokens: 4096,
+                responseMimeType: 'application/json',
+              },
+            }),
+          }).finally(() => clearTimeout(timeoutId));
 
-        if (!geminiRes.ok) {
-          const errText = await geminiRes.text();
-          errors.push(`${model} (${geminiRes.status}): ${errText.slice(0, 140)}`);
-          continue;
+          if (!geminiRes.ok) {
+            const errText = await geminiRes.text();
+            errors.push(`${model}#${attempt} (${geminiRes.status}): ${errText.slice(0, 120)}`);
+            if ((geminiRes.status === 503 || geminiRes.status === 429) && attempt === 1) {
+              await wait(900);
+              continue;
+            }
+            break;
+          }
+
+          const data = await geminiRes.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) {
+            errors.push(`${model}#${attempt}: Boş yanıt`);
+            break;
+          }
+
+          const story = parseAndValidateStoryJson(rawText, input.tema);
+          return res.status(200).json({ story, model });
+        } catch (modelErr: any) {
+          errors.push(`${model}#${attempt}: ${modelErr?.message || 'Hata'}`);
+          if (attempt === 1) {
+            await wait(700);
+            continue;
+          }
+          break;
         }
-
-        const data = await geminiRes.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          errors.push(`${model}: Boş yanıt`);
-          continue;
-        }
-
-        const story = parseAndValidateStoryJson(rawText);
-        return res.status(200).json({ story, model });
-      } catch (modelErr: any) {
-        errors.push(`${model}: ${modelErr?.message || 'Hata'}`);
       }
     }
 
