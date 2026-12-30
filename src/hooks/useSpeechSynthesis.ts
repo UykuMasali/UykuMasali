@@ -250,15 +250,18 @@ export function useSpeechSynthesis() {
       stop();
       const sessionId = ++sessionIdRef.current;
 
-      const cacheKey = `${gender}::${text}`;
+      const cacheKey = `${gender}::${baseRate.toFixed(2)}::${text}`;
 
       const playAudioUrl = (url: string) => {
         if (sessionIdRef.current !== sessionId) return;
         const audio = new Audio(url);
-        audio.playbackRate = baseRate >= 0.85 ? baseRate : 0.92;
+        // Hız ayarı doğrudan ElevenLabs'ta doğal olarak uygulandığı için ses bozulmasını önleriz
+        audio.playbackRate = 1.0;
         audioRef.current = audio;
 
-        setActiveVoiceLabel('ElevenLabs (Türkçe Stüdyo)');
+        setActiveVoiceLabel(
+          gender === 'female' ? 'ElevenLabs (Sarah · Türkçe)' : 'ElevenLabs (George · Türkçe)'
+        );
         setIsSpeaking(true);
 
         audio.onended = () => {
@@ -302,7 +305,7 @@ export function useSpeechSynthesis() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ text, gender }),
+        body: JSON.stringify({ text, gender, rate: baseRate }),
       })
         .then(async (res) => {
           window.clearTimeout(timeoutId);
